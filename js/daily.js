@@ -92,6 +92,8 @@ class DailyEngine {
             }
             this.renderStreakCalendar();
             if (window.App) window.App.updateAllHUD();
+          } else if (window.VisualFx) {
+            window.VisualFx.toast(res.reason || 'Unable to claim the daily reward.', '⚠️', 'danger');
           }
         };
       }

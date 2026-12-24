@@ -726,19 +726,22 @@ class CodeRunner3DEngine {
 
     const baseScore = 600 * stars;
     const totalScore = Math.round((baseScore + this.distance * 2 + this.coinsCollected * 10) * this.combo);
-    const xpEarned = Math.round(180 * this.combo);
-    const coinsEarned = Math.round((this.coinsCollected + (stars === 3 ? 35 : 15)) * this.combo);
+    let xpEarned = Math.round(180 * this.combo);
+    let coinsEarned = Math.round((this.coinsCollected + (stars === 3 ? 35 : 15)) * this.combo);
 
     // Save in GameState
     if (window.GameState) {
       const worldId = this.worldConfig ? this.worldConfig.id : 'javascript';
       const levelId = this.currentLevel ? this.currentLevel.id : `${worldId}_runner_3d`;
-      window.GameState.recordLevelCompletion(worldId, levelId, stars, totalScore);
-      window.GameState.addXp(xpEarned);
-      window.GameState.addCoins(coinsEarned);
+      const completion = window.GameState.recordLevelCompletion(worldId, levelId, stars, totalScore);
+      const rewards = window.GameState.awardFirstCompletionRewards(completion, xpEarned, coinsEarned);
       window.GameState.data.achievements.progress.timedCompleted++;
       if (stars === 3) window.GameState.data.achievements.progress.perfectRuns++;
       window.GameState.save();
+      if (window.Achievements) window.Achievements.checkAll();
+
+      xpEarned = rewards.xp;
+      coinsEarned = rewards.coins;
     }
 
     if (this.ui) {

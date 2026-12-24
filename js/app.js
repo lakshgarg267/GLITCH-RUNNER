@@ -15,16 +15,38 @@ class AppController {
     document.documentElement.setAttribute('data-theme', activeTheme);
 
     this.bindDOMEvents();
+    window.GameState.on('coins:updated', () => {
+      this.updateAllHUD();
+      const storeModal = document.getElementById('modal-store');
+      if (window.Store && storeModal && storeModal.classList.contains('active')) {
+        window.Store.renderStore();
+      }
+      if (window.WorldMap && window.WorldMap.pendingUnlock) {
+        window.WorldMap.renderUnlockDialog();
+      }
+      const profileModal = document.getElementById('modal-profile');
+      if (profileModal && profileModal.classList.contains('active')) this.renderProfile();
+    });
+    window.GameState.on('profile:updated', () => {
+      this.updateAllHUD();
+      const profileModal = document.getElementById('modal-profile');
+      if (profileModal && profileModal.classList.contains('active')) this.renderProfile();
+    });
+    window.GameState.on('membership:updated', () => {
+      this.renderWorldsGrid();
+      if (window.WorldMap && window.WorldMap.pendingUnlock) window.WorldMap.renderUnlockDialog();
+      const profileModal = document.getElementById('modal-profile');
+      if (profileModal && profileModal.classList.contains('active')) this.renderProfile();
+    });
     this.updateAllHUD();
     this.renderWorldsGrid();
     this.showView('home');
 
-    // Check achievements on boot
-    if (window.Achievements) window.Achievements.checkAll();
   }
 
   // View Router (home, worlds, world-map, arena)
   showView(viewId) {
+    this.updateAllHUD();
     this.currentView = viewId;
     document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
 
@@ -46,6 +68,10 @@ class AppController {
     if (viewId === 'learning') {
       this.renderLearningDashboard();
     }
+    if (viewId === 'practice') {
+      if (window.Practice) window.Practice.openLanding();
+      else if (window.PracticeLanding) window.PracticeLanding.open();
+    }
   }
 
   // Update HUD elements across the app
@@ -64,7 +90,8 @@ class AppController {
     levelEls.forEach(el => el.textContent = player.level);
 
     const coinsEls = document.querySelectorAll('.hud-coins-val');
-    coinsEls.forEach(el => el.textContent = player.coins.toLocaleString());
+    const formattedCoins = player.coins.toLocaleString();
+    coinsEls.forEach(el => el.textContent = formattedCoins);
 
     const starsEls = document.querySelectorAll('.hud-stars-val');
     starsEls.forEach(el => el.textContent = player.stars);
@@ -86,7 +113,9 @@ class AppController {
     if (homeLevels) homeLevels.textContent = player.levelsCompleted;
     if (homeScore) homeScore.textContent = player.totalScore.toLocaleString();
     if (homeRank) homeRank.textContent = player.rank;
-    if (homeCoins) homeCoins.textContent = player.coins;
+    if (homeCoins) homeCoins.textContent = formattedCoins;
+    const profileCoins = document.getElementById('profile-coins-val');
+    if (profileCoins) profileCoins.textContent = formattedCoins;
   }
 
   // Render 10 Programming Worlds Grid on Home & Worlds view
@@ -107,17 +136,27 @@ class AppController {
 
       grid.innerHTML = worlds.map(w => {
         const state = window.GameState.data.worlds[w.id] || { completedLevels: {}, starsEarned: 0, unlocked: w.tier === 'free' };
+        const isAccessible = window.GameState.isLanguageAccessible(w.id);
+        const permanentlyUnlocked = window.GameState.data.entitlements.permanentLanguageUnlocks[w.id] === true;
+        const membershipAccess = w.tier === 'premium' && !permanentlyUnlocked &&
+          window.GameState.isMembershipActive();
+        const accessStatus = w.tier === 'free'
+          ? 'FREE ACCESS'
+          : (permanentlyUnlocked ? 'PERMANENTLY UNLOCKED' : (membershipAccess ? 'MEMBERSHIP ACCESS' : 'LOCKED'));
         const completedLevelsCount = Object.keys(state.completedLevels || {}).length;
         const totalWorldLevels = 51;
         const progressPct = Math.min(100, Math.round((completedLevelsCount / totalWorldLevels) * 100));
 
         return `
-          <div class="world-card ${!state.unlocked ? 'locked' : ''}" data-world-id="${w.id}">
+          <div class="world-card ${!isAccessible ? 'locked' : ''}" data-world-id="${w.id}">
             <div class="world-card-top">
               <div class="world-icon-wrapper">${w.icon}</div>
-              <span class="world-badge-tier ${w.tier}">${w.tier.toUpperCase()} ${!state.unlocked ? '🔒' : ''}</span>
+              <span class="world-badge-tier ${w.tier}">${w.tier.toUpperCase()} ${!isAccessible ? '🔒' : ''}</span>
             </div>
             <div class="world-name">${w.name}</div>
+            <div class="world-access-status ${isAccessible ? 'accessible' : 'locked'}">${accessStatus}</div>
+            ${w.tier === 'premium' ? `<div class="world-unlock-price">Permanent unlock: ${window.PREMIUM_LANGUAGE_PRICES[w.id].toLocaleString()} 🪙</div>` : ''}
+            ${membershipAccess ? `<button class="btn-cyber-secondary world-permanent-unlock" data-world-id="${w.id}" type="button">BUY PERMANENT UNLOCK</button>` : ''}
             <div class="world-desc">${w.description}</div>
             
             <div class="world-progress-bar">
@@ -139,37 +178,114 @@ class AppController {
           if (window.WorldMap) window.WorldMap.openWorld(worldId);
         });
       });
+      grid.querySelectorAll('.world-permanent-unlock').forEach(button => {
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          if (window.WorldMap) window.WorldMap.openUnlockDialog(button.getAttribute('data-world-id'));
+        });
+      });
     });
   }
 
-  // Render Player Profile Modal
-  openProfileModal() {
+  renderProfile() {
     const p = window.GameState.data.player;
-    document.getElementById('profile-avatar-display').textContent = p.avatar;
-    document.getElementById('profile-username-input').value = p.username;
-    document.getElementById('profile-rank-title').textContent = p.rank;
-    document.getElementById('profile-level-badge').textContent = `LEVEL ${p.level}`;
-    document.getElementById('profile-coins-val').textContent = p.coins;
-    document.getElementById('profile-stars-val').textContent = p.stars;
-    document.getElementById('profile-score-val').textContent = p.totalScore.toLocaleString();
-    document.getElementById('profile-levels-val').textContent = p.levelsCompleted;
-    document.getElementById('profile-streak-val').textContent = `${p.currentStreak} Days`;
+    const stats = window.GameState.getPlayerProfileStats();
+    const avatar = document.getElementById('profile-avatar-display');
+    const nameInput = document.getElementById('profile-username-input');
+    const avatarSelect = document.getElementById('profile-avatar-select');
+    if (avatar) avatar.textContent = p.avatar || '⚡';
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = p.username;
 
-    // Language Progress Breakdown
+    if (avatarSelect && document.activeElement !== avatarSelect) {
+      const catalog = window.STORE_CATALOG.avatars;
+      const availableAvatars = catalog.filter(item =>
+        window.GameState.data.customization.unlockedAvatars.includes(item.id)
+      );
+      if (!availableAvatars.some(item => item.id === p.avatar)) {
+        availableAvatars.unshift({ id: p.avatar, name: 'Current avatar', icon: p.avatar, unavailable: true });
+      }
+      avatarSelect.innerHTML = availableAvatars.map(item =>
+        `<option value="${this.escapeHtml(item.id)}" ${item.id === p.avatar ? 'selected' : ''} ${item.unavailable ? 'disabled' : ''}>${this.escapeHtml(item.icon)} ${this.escapeHtml(item.name)}</option>`
+      ).join('');
+    }
+
+    const textValues = {
+      'profile-level-badge': `LEVEL ${stats.level}`,
+      'profile-rank-title': p.rank,
+      'profile-xp-value': `${stats.xp.toLocaleString()} / ${stats.xpForNextLevel.toLocaleString()} XP`,
+      'profile-coins-val': stats.coins.toLocaleString(),
+      'profile-levels-val': stats.completedLevels.toLocaleString(),
+      'profile-score-val': stats.totalScore.toLocaleString(),
+      'profile-stars-val': stats.stars.toLocaleString(),
+      'profile-languages-played': stats.languagesPlayed.toLocaleString(),
+      'profile-permanent-unlocks': stats.permanentLanguagesUnlocked.toLocaleString(),
+      'profile-achievements-count': stats.achievementsUnlocked.toLocaleString(),
+      'profile-streak-val': `${p.currentStreak} Days`
+    };
+    Object.keys(textValues).forEach(id => {
+      const element = document.getElementById(id);
+      if (element) element.textContent = textValues[id];
+    });
+    const xpFill = document.getElementById('profile-xp-fill');
+    if (xpFill) xpFill.style.width = `${stats.xpProgressPercent}%`;
+
+    const membership = window.GameState.getMembershipStatus();
+    const membershipStatus = membership.status === 'cancelled' ? 'inactive' : membership.status;
+    const membershipBadge = document.getElementById('profile-membership-status');
+    const membershipExpiry = document.getElementById('profile-membership-expiry');
+    const membershipSource = document.getElementById('profile-membership-source');
+    if (membershipBadge) {
+      membershipBadge.textContent = membershipStatus.toUpperCase();
+      membershipBadge.className = `membership-status-badge ${membershipStatus}`;
+    }
+    if (membershipExpiry) {
+      membershipExpiry.textContent = membership.expiresAt
+        ? `Expires: ${new Date(membership.expiresAt).toLocaleString()}`
+        : (membershipStatus === 'active' ? 'Active membership; expiry unavailable.' : 'No active membership.');
+    }
+    if (membershipSource) {
+      if (membership.source === 'development') {
+        membershipSource.textContent = 'LOCAL DEVELOPMENT / TESTING ONLY — not payment verification.';
+      } else if (membership.source === 'server-verified') {
+        membershipSource.textContent = 'Server entitlement snapshot; this client display does not process payments.';
+      } else {
+        membershipSource.textContent = 'Membership plans and payment processing are not configured.';
+      }
+    }
+    const premiumLanguages = window.WORLDS_CONFIG.filter(world => world.tier === 'premium');
+    const premiumList = document.getElementById('profile-premium-languages');
+    if (premiumList) {
+      premiumList.innerHTML = premiumLanguages.map(world =>
+        `<span class="membership-language-chip">${this.escapeHtml(world.icon)} ${this.escapeHtml(world.name)}</span>`
+      ).join('');
+    }
+
     const listContainer = document.getElementById('profile-languages-list');
     if (listContainer) {
       listContainer.innerHTML = window.WORLDS_CONFIG.map(w => {
         const state = window.GameState.data.worlds[w.id] || { completedLevels: {}, starsEarned: 0 };
-        const completedCount = Object.keys(state.completedLevels || {}).length;
+        const completedCount = Object.keys(state.completedLevels || {}).filter(
+          levelId => Number(state.completedLevels[levelId]) > 0
+        ).length;
         const total = 51;
         const pct = Math.min(100, Math.round((completedCount / total) * 100));
+        const permanentlyUnlocked = window.GameState.data.entitlements.permanentLanguageUnlocks[w.id] === true;
+        const membershipAccess = w.tier === 'premium' && !permanentlyUnlocked &&
+          window.GameState.isMembershipActive();
+        const accessStatus = w.tier === 'free'
+          ? 'FREE ACCESS'
+          : (permanentlyUnlocked ? 'PERMANENTLY UNLOCKED' : (membershipAccess ? 'MEMBERSHIP ACCESS' : 'LOCKED'));
+        const statusClass = w.tier === 'free' || permanentlyUnlocked
+          ? 'unlocked'
+          : (membershipAccess ? 'membership' : 'locked');
 
         return `
           <div class="profile-lang-item">
             <div class="profile-lang-header">
-              <span>${w.icon} ${w.name}</span>
-              <span>Level ${completedCount}/${total} &bull; ⭐ ${state.starsEarned || 0}</span>
+              <span>${this.escapeHtml(w.icon)} ${this.escapeHtml(w.name)} <small>${w.tier.toUpperCase()}</small></span>
+              <span>Level ${completedCount}/${total} (${pct}%) &bull; ⭐ ${Number(state.starsEarned) || 0}</span>
             </div>
+            <span class="profile-lang-status ${statusClass}">${accessStatus}</span>
             <div class="world-progress-bar" style="margin-bottom: 0;">
               <div class="world-progress-fill" style="width: ${pct}%;"></div>
             </div>
@@ -178,6 +294,12 @@ class AppController {
       }).join('');
     }
 
+    if (window.Achievements) window.Achievements.renderCollection('profile-achievements-list');
+  }
+
+  // Open the existing player profile modal.
+  openProfileModal() {
+    this.renderProfile();
     const modal = document.getElementById('modal-profile');
     if (modal) modal.classList.add('active');
   }
@@ -336,15 +458,27 @@ class AppController {
       c.addEventListener('click', (e) => e.stopPropagation());
     });
 
-    // Profile Username save
+    // Profile identity controls
     document.getElementById('btn-save-username')?.addEventListener('click', () => {
-      const newName = document.getElementById('profile-username-input').value.trim();
-      if (newName) {
-        window.GameState.data.player.username = newName;
-        window.GameState.save();
-        this.updateAllHUD();
-        if (window.VisualFx) window.VisualFx.toast('Hunter Call-Sign updated!', '⚡', 'success');
-      }
+      const newName = document.getElementById('profile-username-input').value;
+      const result = window.GameState.setPlayerName(newName);
+      this.showProfileFeedback(
+        result.success ? 'Display name saved.' :
+          (result.reason === 'invalid-name' ? 'Enter a name of 1–24 characters.' : 'Could not save your display name.'),
+        result.success
+      );
+    });
+    document.getElementById('profile-username-input')?.addEventListener('keydown', event => {
+      if (event.key === 'Enter') document.getElementById('btn-save-username').click();
+    });
+    document.getElementById('btn-save-avatar')?.addEventListener('click', () => {
+      const avatar = document.getElementById('profile-avatar-select').value;
+      const result = window.GameState.setPlayerAvatar(avatar);
+      this.showProfileFeedback(
+        result.success ? 'Avatar saved.' :
+          (result.reason === 'avatar-not-unlocked' ? 'Select an avatar already in your collection.' : 'Could not save your avatar.'),
+        result.success
+      );
     });
 
     // Store Tab Category Switchers
@@ -521,6 +655,23 @@ class AppController {
         if (status) status.textContent = error.message;
       }
     });
+  }
+
+  showProfileFeedback(message, success) {
+    const feedback = document.getElementById('profile-feedback');
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.className = `profile-feedback ${success ? 'success' : 'error'}`;
+    if (success && window.VisualFx) window.VisualFx.toast(message, '👤', 'success');
+  }
+
+  escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   }
 }
 

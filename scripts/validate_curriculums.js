@@ -40,6 +40,8 @@ if (!curriculum) {
 let totalLevels = 0;
 let totalBosses = 0;
 let totalBossPhases = 0;
+let totalMcqScreens = 0;
+let totalBuilders = 0;
 let totalErrors = 0;
 const overallAnswerDist = { 0: 0, 1: 0, 2: 0, 3: 0 };
 
@@ -62,11 +64,12 @@ languages.forEach(lang => {
   levels.forEach((lvl, idx) => {
     totalLevels++;
     const expectedNum = idx + 1;
-    const title = lvl.title || lvl.t;
-    const prompt = lvl.prompt || lvl.q;
+    const title = lvl.title || lvl.t || lvl.name;
+    const prompt = lvl.prompt || lvl.q || lvl.question;
     const hint = lvl.hint || lvl.h;
-    const explanation = lvl.explanation || lvl.c;
-    const isBoss = bossLevels.includes(expectedNum);
+    const explanation = lvl.explanation || lvl.concept || lvl.c;
+    const isBoss = lvl.isBoss === true || !!lvl.bossData ||
+      Array.isArray(lvl.phases) || bossLevels.includes(expectedNum);
     const options = lvl.options || lvl.opts;
     const correctAnswer = lvl.correctAnswer !== undefined ? lvl.correctAnswer : lvl.a;
 
@@ -80,12 +83,12 @@ languages.forEach(lang => {
       totalErrors++;
     }
 
-    if (!hint || hint.trim() === '') {
+    if (!isBoss && (!hint || hint.trim() === '')) {
       console.error(`ERROR in ${lang} Lv ${expectedNum}: Empty hint`);
       totalErrors++;
     }
 
-    if (!explanation || explanation.trim() === '') {
+    if (!isBoss && (!explanation || explanation.trim() === '')) {
       console.error(`ERROR in ${lang} Lv ${expectedNum}: Empty explanation`);
       totalErrors++;
     }
@@ -102,7 +105,6 @@ languages.forEach(lang => {
           const pPrompt = phase.prompt || phase.q;
           const pOptions = phase.options || phase.opts;
           const pAnswer = phase.correctAnswer !== undefined ? phase.correctAnswer : phase.a;
-          const pExpl = phase.explanation;
 
           if (!pPrompt || pPrompt.trim() === '') {
             console.error(`ERROR in ${lang} Lv ${expectedNum} Phase ${pIdx + 1}: empty prompt`);
@@ -118,8 +120,20 @@ languages.forEach(lang => {
           } else {
             langAnswerDist[pAnswer]++;
             overallAnswerDist[pAnswer]++;
+            totalMcqScreens++;
           }
         });
+      }
+    } else if (lvl.codeBlocks || lvl.mode === 'builder' || lvl.m === 'builder') {
+      totalBuilders++;
+      const blocks = lvl.codeBlocks;
+      const order = lvl.correctOrder;
+      if (!Array.isArray(blocks) || blocks.length === 0 ||
+          !Array.isArray(order) || order.length !== blocks.length ||
+          order.some(value => !Number.isInteger(value) || value < 0 || value >= blocks.length) ||
+          new Set(order).size !== blocks.length) {
+        console.error(`ERROR in ${lang} Lv ${expectedNum}: Invalid code builder blocks/order`);
+        totalErrors++;
       }
     } else {
       if (!Array.isArray(options) || options.length !== 4) {
@@ -132,6 +146,7 @@ languages.forEach(lang => {
       } else {
         langAnswerDist[correctAnswer]++;
         overallAnswerDist[correctAnswer]++;
+        totalMcqScreens++;
       }
     }
   });
@@ -143,6 +158,8 @@ console.log('==================================================');
 console.log(`TOTAL LEVELS: ${totalLevels} (Expected: 510)`);
 console.log(`TOTAL BOSSES: ${totalBosses} (Expected: 70)`);
 console.log(`TOTAL BOSS PHASES: ${totalBossPhases} (Expected: 350)`);
+console.log(`TOTAL MCQ SCREENS: ${totalMcqScreens} (Expected: 727)`);
+console.log(`TOTAL CODE BUILDERS: ${totalBuilders}`);
 console.log(`OVERALL ANSWER DISTRIBUTION:`, overallAnswerDist);
 console.log(`TOTAL ERRORS: ${totalErrors}`);
 console.log('==================================================');

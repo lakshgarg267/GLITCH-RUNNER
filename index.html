@@ -89,6 +89,9 @@
       <button class="nav-tab" data-view="learning">
         <span>🧠</span> <span>LEARNING</span>
       </button>
+      <button class="nav-tab" data-view="practice">
+        <span>📚</span> <span>PRACTICE</span>
+      </button>
       <button class="nav-tab" onclick="window.App.openProfileModal()">
         <span>👤</span> <span>PROFILE</span>
       </button>
@@ -266,6 +269,88 @@
               </div>
             </section>
           </div>
+        </section>
+      </section>
+
+      <section id="view-practice" class="view-section">
+        <div id="practice-landing" class="practice-landing">
+          <div class="practice-landing-heading">
+            <p class="learning-eyebrow">PRACTICE PROTOCOL</p>
+            <h1>Choose a Practice Type</h1>
+            <p>Review preserved curriculum MCQs or solve complete, independently tested coding challenges.</p>
+          </div>
+          <div class="practice-mode-grid">
+            <button type="button" class="practice-mode-card" id="practice-open-mcq">
+              <span class="practice-mode-icon">📚</span>
+              <strong>MCQ Practice</strong>
+              <p>Browse all preserved question screens, boss phases, areas, question modes and difficulty filters.</p>
+              <small id="practice-mcq-count">Loading 727 question screens…</small>
+            </button>
+            <button type="button" class="practice-mode-card" id="practice-open-coding">
+              <span class="practice-mode-icon">⌨️</span>
+              <strong>Coding Practice</strong>
+              <p>Solve complete coding challenges with examples, test cases, and saved practice progress.</p>
+              <small>Original question bank; external metadata is never shown as a complete problem</small>
+            </button>
+          </div>
+        </div>
+
+        <section id="practice-mcq-view" class="practice-subview dsa-hidden">
+          <button type="button" class="btn-cyber-secondary practice-back" id="practice-back-modes">← PRACTICE HOME</button>
+          <div class="practice-heading">
+            <div>
+              <p class="learning-eyebrow">PRESERVED LEGACY QUESTION BANK</p>
+              <h1>MCQ Practice</h1>
+              <p>All existing question screens remain available here. Practice attempts are saved separately from campaign progress.</p>
+            </div>
+            <div class="practice-bank-count" id="practice-bank-count" aria-live="polite">Loading question bank…</div>
+          </div>
+          <div class="practice-filters">
+            <label>Language
+              <select id="practice-language" aria-label="Practice language"></select>
+            </label>
+            <label>Topic / area
+              <select id="practice-topic" aria-label="Practice topic"></select>
+            </label>
+            <label>Question type
+              <select id="practice-category" aria-label="Practice question type">
+                <option value="all">All question types</option>
+              </select>
+            </label>
+            <label>Difficulty
+              <select id="practice-difficulty" aria-label="Practice difficulty">
+                <option value="all">All difficulties</option>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+                <option value="expert">Expert / boss phases</option>
+              </select>
+            </label>
+            <label>Practice mode
+              <select id="practice-mode" aria-label="Practice mode">
+                <option value="all">All questions</option>
+                <option value="unanswered">Unanswered</option>
+                <option value="incorrect">Retry incorrect</option>
+                <option value="revision">Revision</option>
+              </select>
+            </label>
+            <button type="button" class="btn-cyber-primary" id="practice-random">RANDOM QUESTION</button>
+          </div>
+          <p class="practice-visible-count" id="practice-visible-count" aria-live="polite"></p>
+          <div class="practice-layout">
+            <section class="practice-question-browser">
+              <div id="practice-question-list" class="practice-question-list"></div>
+              <button type="button" class="btn-cyber-secondary" id="practice-load-more" hidden>LOAD MORE QUESTIONS</button>
+            </section>
+            <section id="practice-current-question" class="practice-current-question" aria-live="polite">
+              <p class="practice-empty">Select a question or start random practice.</p>
+            </section>
+          </div>
+        </section>
+
+        <section id="practice-coding-view" class="practice-subview dsa-hidden">
+          <button type="button" class="btn-cyber-secondary practice-back" id="coding-back-modes">← PRACTICE HOME</button>
+          <div id="coding-practice-root"></div>
         </section>
       </section>
 
@@ -460,6 +545,32 @@
 
     </main>
 
+    <div class="modal-backdrop" id="modal-language-unlock">
+      <section class="modal-content language-unlock-dialog" role="dialog" aria-modal="true" aria-labelledby="unlock-language-name">
+        <div class="modal-header-row">
+          <div class="modal-header-title">🔒 PREMIUM LANGUAGE UNLOCK</div>
+          <button class="btn-close-modal" id="btn-close-language-unlock" aria-label="Close unlock dialog">&times;</button>
+        </div>
+        <div class="language-unlock-heading">
+          <span id="unlock-language-icon" aria-hidden="true"></span>
+          <div>
+            <h2 id="unlock-language-name"></h2>
+            <p id="unlock-language-status" class="world-access-status locked">LOCKED</p>
+          </div>
+        </div>
+        <div class="language-unlock-details">
+          <div><span>Permanent unlock price</span><strong id="unlock-language-price"></strong></div>
+          <div><span>Your current balance</span><strong id="unlock-language-balance"></strong></div>
+        </div>
+        <p id="unlock-language-shortfall" class="language-unlock-shortfall" aria-live="polite" hidden></p>
+        <p class="language-unlock-note">Confirming permanently unlocks this language with coins. Membership access is separate.</p>
+        <div class="language-unlock-actions">
+          <button class="btn-cyber-secondary" id="btn-cancel-language-unlock">CANCEL</button>
+          <button class="btn-cyber-primary" id="btn-confirm-language-unlock">CONFIRM UNLOCK</button>
+        </div>
+      </section>
+    </div>
+
     <!-- =====================================================================
          MODAL 1: RESULT SCREEN OVERLAY
          ===================================================================== -->
@@ -532,45 +643,74 @@
           <button class="btn-close-modal">&times;</button>
         </div>
 
-        <div style="display: flex; gap: 1.5rem; align-items: center; margin-bottom: 1.5rem;">
-          <div style="width: 72px; height: 72px; border-radius: 50%; background: var(--bg-tertiary); border: 2px solid var(--accent-primary); display: grid; place-items: center; font-size: 2.5rem;" id="profile-avatar-display">
-            ⚡
-          </div>
-          <div style="flex: 1;">
-            <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <input type="text" id="profile-username-input" value="CodeHunter" style="background: var(--bg-tertiary); border: 1px solid var(--border-color); color: #fff; padding: 0.4rem 0.75rem; border-radius: var(--radius-sm); font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; width: 180px;">
-              <button class="filter-btn" id="btn-save-username">SAVE</button>
+        <section class="profile-identity" aria-labelledby="profile-identity-title">
+          <div class="profile-avatar-frame" id="profile-avatar-display" aria-hidden="true">⚡</div>
+          <div class="profile-identity-content">
+            <h2 class="profile-section-title" id="profile-identity-title">PLAYER IDENTITY</h2>
+            <div class="profile-customization">
+              <label class="profile-name-control" for="profile-username-input">
+                <span>Display name</span>
+                <input type="text" id="profile-username-input" maxlength="24" autocomplete="nickname">
+              </label>
+              <button class="btn-cyber-secondary" id="btn-save-username">SAVE NAME</button>
+              <label class="profile-avatar-control" for="profile-avatar-select">
+                <span>Avatar</span>
+                <select id="profile-avatar-select"></select>
+              </label>
+              <button class="btn-cyber-secondary" id="btn-save-avatar">SAVE AVATAR</button>
             </div>
-            <div style="display: flex; gap: 0.75rem; margin-top: 0.4rem; align-items: center;">
+            <p class="profile-feedback" id="profile-feedback" role="status" aria-live="polite"></p>
+            <div class="profile-rank-row">
               <span class="level-badge" id="profile-level-badge">LEVEL 1</span>
-              <span style="color: var(--accent-secondary); font-family: var(--font-display); font-weight: 800;" id="profile-rank-title">BEGINNER</span>
+              <span class="profile-rank-title" id="profile-rank-title">BEGINNER</span>
+            </div>
+            <div class="profile-xp">
+              <div class="profile-xp-label">
+                <span>XP TO NEXT LEVEL</span>
+                <strong id="profile-xp-value">0 / 100 XP</strong>
+              </div>
+              <div class="world-progress-bar"><div class="world-progress-fill" id="profile-xp-fill"></div></div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="stats-summary-row" style="margin-bottom: 1.5rem;">
-          <div class="stat-box">
-            <div class="stat-box-val" id="profile-coins-val">120</div>
-            <div class="stat-box-label">Coins 🪙</div>
+        <section aria-labelledby="profile-stats-title">
+          <h3 class="profile-section-title" id="profile-stats-title">OPERATIVE TELEMETRY</h3>
+          <div class="profile-stats-grid">
+            <div class="stat-box"><div class="stat-box-val" id="profile-coins-val">120</div><div class="stat-box-label">Coins 🪙</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="profile-levels-val">0</div><div class="stat-box-label">Levels Cleared</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="profile-score-val">0</div><div class="stat-box-label">Total Score</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="profile-stars-val">0</div><div class="stat-box-label">Stars ⭐</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="profile-languages-played">0</div><div class="stat-box-label">Languages Played</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="profile-permanent-unlocks">0</div><div class="stat-box-label">Permanent Unlocks</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="profile-achievements-count">0</div><div class="stat-box-label">Achievements</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="profile-streak-val">1 Day</div><div class="stat-box-label">Streak 🔥</div></div>
           </div>
-          <div class="stat-box">
-            <div class="stat-box-val" id="profile-stars-val">0</div>
-            <div class="stat-box-label">Stars ⭐</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-box-val" id="profile-score-val">0</div>
-            <div class="stat-box-label">Score</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-box-val" id="profile-streak-val">1 Day</div>
-            <div class="stat-box-label">Streak 🔥</div>
-          </div>
-        </div>
+        </section>
 
-        <h3 style="font-family: var(--font-display); font-size: 1rem; color: var(--accent-primary);">SECTOR PROFICIENCY (51 LEVELS EACH):</h3>
-        <div class="profile-lang-list" id="profile-languages-list">
-          <!-- Injected via app.js -->
-        </div>
+        <section aria-labelledby="profile-membership-title">
+          <div class="profile-section-heading">
+            <h3 class="profile-section-title" id="profile-membership-title">PREMIUM MEMBERSHIP</h3>
+            <span class="membership-status-badge" id="profile-membership-status">INACTIVE</span>
+          </div>
+          <div class="membership-panel">
+            <p id="profile-membership-expiry">No active membership.</p>
+            <p class="membership-testing-note" id="profile-membership-source"></p>
+            <p class="membership-explainer">Membership access is temporary and ends at expiry. Coin unlocks are permanent and remain yours independently.</p>
+            <h4>ALL FIVE PREMIUM LANGUAGES</h4>
+            <div class="membership-language-list" id="profile-premium-languages"></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="profile-languages-title">
+          <h3 class="profile-section-title" id="profile-languages-title">LANGUAGE PROGRESS · 51 LEVELS EACH</h3>
+          <div class="profile-lang-list" id="profile-languages-list"></div>
+        </section>
+
+        <section aria-labelledby="profile-achievements-title">
+          <h3 class="profile-section-title" id="profile-achievements-title">ACHIEVEMENT COLLECTION</h3>
+          <div class="profile-achievements-grid" id="profile-achievements-list"></div>
+        </section>
       </div>
     </div>
 
@@ -625,6 +765,7 @@
           <button class="filter-btn store-tab-btn" data-cat="themes">THEMES</button>
         </div>
 
+        <p class="store-balance">AVAILABLE BALANCE: <strong id="store-current-balance">120 🪙</strong></p>
         <div class="store-grid" id="store-items-grid">
           <!-- Injected via store.js -->
         </div>
@@ -740,6 +881,21 @@
   <script src="js/achievements.js"></script>
   <script src="js/daily.js"></script>
   <script src="js/leaderboard.js"></script>
+  <script src="js/editor/codeEditor.js"></script>
+  <script src="js/editor/testRunner.js"></script>
+  <script src="js/runtime/jsSandbox.js"></script>
+  <script src="js/learning/challengeEngine.js"></script>
+  <script src="js/learning/sampleCurriculum.js"></script>
+  <script src="js/learning/curriculumManager.js"></script>
+  <script src="js/learning/campaignController.js"></script>
+  <script src="js/learning/practiceManager.js"></script>
+  <script src="js/learning/providerRegistry.js"></script>
+  <script src="js/learning/codeforcesProvider.js"></script>
+  <script src="js/learning/curatedCodingBank.js"></script>
+  <script src="js/learning/codingQuestionExpansion.js"></script>
+  <script src="js/learning/aiQuestionProvider.js"></script>
+  <script src="js/learning/judge0Provider.js"></script>
+  <script src="js/learning/codingPracticeManager.js"></script>
   <script src="js/learning/dsa/animationUtils.js"></script>
   <script src="js/learning/dsa/topicRegistry.js"></script>
   <script src="js/learning/dsa/stepEngine.js"></script>

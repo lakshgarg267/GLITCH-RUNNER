@@ -45,6 +45,8 @@ class StoreEngine {
 
     const items = window.STORE_CATALOG[this.activeCategory] || [];
     const coins = window.GameState.data.player.coins;
+    const balanceElement = document.getElementById('store-current-balance');
+    if (balanceElement) balanceElement.textContent = `${coins.toLocaleString()} 🪙`;
     const unlockedAvatars = window.GameState.data.customization.unlockedAvatars;
     const unlockedThemes = window.GameState.data.customization.unlockedThemes;
     const activeAvatar = window.GameState.data.customization.activeAvatar;
@@ -115,33 +117,72 @@ class StoreEngine {
       btn.addEventListener('click', () => {
         const cat = btn.getAttribute('data-cat');
         const id = btn.getAttribute('data-id');
-        const price = parseInt(btn.getAttribute('data-price'));
+        const price = Number(btn.getAttribute('data-price'));
+        const state = window.GameState;
+        const isAlreadyOwned = (cat === 'avatars' && state.data.customization.unlockedAvatars.includes(id)) ||
+          (cat === 'themes' && state.data.customization.unlockedThemes.includes(id));
 
-        if (window.GameState.spendCoins(price)) {
-          if (cat === 'powerups') {
-            window.GameState.data.inventory[id]++;
-          } else if (cat === 'avatars') {
-            window.GameState.data.customization.unlockedAvatars.push(id);
-            window.GameState.data.customization.activeAvatar = id;
-            window.GameState.data.player.avatar = id;
-          } else if (cat === 'themes') {
-            window.GameState.data.customization.unlockedThemes.push(id);
-            window.GameState.data.customization.activeTheme = id;
-            document.documentElement.setAttribute('data-theme', id);
-          }
-          window.GameState.save();
-
-          if (window.Sound) window.Sound.playCoin();
-          if (window.VisualFx) {
-            window.VisualFx.toast('Purchase confirmed!', '🛒', 'success');
-          }
+        if (isAlreadyOwned) {
           this.renderStore();
-          if (window.App) window.App.updateAllHUD();
-        } else {
-          if (window.VisualFx) {
-            window.VisualFx.toast('Not enough coins! Solve more glitches.', '⚠️', 'danger');
-          }
+          return;
         }
+        if (!Number.isSafeInteger(price) || price < 0) {
+          if (window.VisualFx) window.VisualFx.toast('Invalid store price.', '⚠️', 'danger');
+          return;
+        }
+        if (state.data.player.coins < price) {
+          if (window.VisualFx) {
+            window.VisualFx.toast(`Need ${(price - state.data.player.coins).toLocaleString()} more coins.`, '⚠️', 'danger');
+          }
+          return;
+        }
+
+        const previous = {
+          inventoryCount: state.data.inventory[id],
+          unlockedAvatars: state.data.customization.unlockedAvatars.slice(),
+          unlockedThemes: state.data.customization.unlockedThemes.slice(),
+          activeAvatar: state.data.customization.activeAvatar,
+          activeTheme: state.data.customization.activeTheme,
+          playerAvatar: state.data.player.avatar
+        };
+        if (cat === 'powerups') {
+          state.data.inventory[id]++;
+        } else if (cat === 'avatars') {
+          state.data.customization.unlockedAvatars.push(id);
+          state.data.customization.activeAvatar = id;
+          state.data.player.avatar = id;
+        } else if (cat === 'themes') {
+          state.data.customization.unlockedThemes.push(id);
+          state.data.customization.activeTheme = id;
+          document.documentElement.setAttribute('data-theme', id);
+        }
+
+        if (!state.spendCoins(price)) {
+          state.data.inventory[id] = previous.inventoryCount;
+          state.data.customization.unlockedAvatars = previous.unlockedAvatars;
+          state.data.customization.unlockedThemes = previous.unlockedThemes;
+          state.data.customization.activeAvatar = previous.activeAvatar;
+          state.data.customization.activeTheme = previous.activeTheme;
+          state.data.player.avatar = previous.playerAvatar;
+          document.documentElement.setAttribute('data-theme', previous.activeTheme);
+          this.renderStore();
+          if (window.VisualFx) {
+            const insufficient = state.data.player.coins < price;
+            window.VisualFx.toast(
+              insufficient ? `Need ${(price - state.data.player.coins).toLocaleString()} more coins.` : 'Purchase could not be saved. No coins were charged.',
+              '⚠️',
+              'danger'
+            );
+          }
+          return;
+        }
+
+        if (window.Sound) window.Sound.playCoin();
+        if (window.VisualFx) {
+          window.VisualFx.toast('Purchase confirmed!', '🛒', 'success');
+        }
+        this.renderStore();
+        if (window.App) window.App.updateAllHUD();
       });
     });
 

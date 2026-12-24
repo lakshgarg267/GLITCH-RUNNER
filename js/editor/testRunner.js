@@ -41,7 +41,11 @@ class TestCaseRunner {
     if (window.JsSandbox && typeof window.JsSandbox.runTests === 'function') {
       return window.JsSandbox.runTests(codeString, testCases, entryFunction, timeoutMs);
     }
-    return this.runTestsSync(codeString, testCases, entryFunction);
+    return {
+      allPassed: false,
+      compilationError: 'The browser Worker sandbox is unavailable. Code was not executed.',
+      results: []
+    };
   }
 
   // Synchronous evaluator used by Node CLI tests and Worker fallback.
