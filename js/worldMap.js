@@ -13,6 +13,12 @@ class WorldMapEngine {
     const worldConfig = window.WORLDS_CONFIG.find(w => w.id === worldId);
     if (!worldConfig) return;
 
+    if (worldConfig.tier === 'premium' && !window.CodingArena?.isLanguageAccessible(worldId)) {
+      if (window.App) window.App.showView('coding-arena');
+      if (window.CodingArena) window.CodingArena.showUpgrade({ label: worldConfig.name });
+      return;
+    }
+
     const worldState = window.GameState.data.worlds[worldId];
     if (!worldState.unlocked) {
       if (worldConfig.tier === 'premium') {
@@ -153,7 +159,9 @@ class WorldMapEngine {
         const unlocked = node.getAttribute('data-unlocked') === 'true';
 
         if (unlocked) {
-          window.Game.startLevel(lvlId);
+          const level = allWorldLevels.find(item => item.id === lvlId);
+          if (level && window.BattleZone) window.BattleZone.startWorldLevel(level);
+          else if (level && window.Game) window.Game.startLevel(lvlId);
         } else {
           if (window.VisualFx) {
             window.VisualFx.toast('Complete preceding missions to unlock this terminal!', '🔒', 'warning');

@@ -1735,6 +1735,121 @@ html, body {
   margin-bottom: 0.4rem;
 }
 
+.profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin: 0 0 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.profile-avatar-frame {
+  display: grid;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border: 2px solid var(--accent-primary);
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  font-size: 2.5rem;
+}
+
+.profile-identity-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-section-title {
+  margin: 0 0 .8rem;
+  color: var(--accent-primary);
+  font: 700 1rem var(--font-display);
+}
+
+.profile-customization {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .65rem;
+}
+
+.profile-name-control,
+.profile-avatar-control {
+  display: grid;
+  gap: .35rem;
+  color: var(--text-muted);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.profile-name-control input,
+.profile-avatar-control select {
+  min-height: 40px;
+  padding: .45rem .65rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  background: var(--bg-tertiary);
+  font: 600 .9rem var(--font-display);
+}
+
+.profile-feedback {
+  min-height: 1.25rem;
+  margin: .5rem 0;
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+
+.profile-feedback.success { color: var(--accent-primary); }
+.profile-feedback.error { color: var(--accent-danger); }
+
+.profile-rank-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: .35rem 0 .85rem;
+}
+
+.profile-rank-title {
+  color: var(--accent-secondary);
+  font: 800 .85rem var(--font-display);
+}
+
+.profile-xp-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .4rem;
+  color: var(--text-muted);
+  font-size: .75rem;
+}
+
+.profile-xp-label strong { color: var(--text-main); }
+
+@media (max-width: 640px) {
+  .profile-identity {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .profile-customization {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .profile-customization button {
+    width: 100%;
+  }
+
+  .profile-lang-header {
+    flex-direction: column;
+    gap: .3rem;
+  }
+}
+
 /* Store Cards Grid */
 .store-grid {
   display: grid;

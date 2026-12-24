@@ -33,8 +33,15 @@ class GameEngine {
       return;
     }
 
+    const levelWorld = window.WORLDS_CONFIG.find(world => world.id === level.worldId);
+    if (levelWorld && levelWorld.tier === 'premium' && !window.CodingArena?.isLanguageAccessible(level.worldId)) {
+      if (window.App) window.App.showView('coding-arena');
+      if (window.CodingArena) window.CodingArena.showUpgrade({ label: levelWorld.name });
+      return;
+    }
+
     this.currentLevel = level;
-    this.worldConfig = window.WORLDS_CONFIG.find(w => w.id === level.worldId);
+    this.worldConfig = levelWorld;
     this.lives = 3;
     this.shieldActive = false;
     this.bossPhaseIndex = 0;

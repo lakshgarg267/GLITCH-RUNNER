@@ -58,6 +58,9 @@ const DEFAULT_STATE = {
       perfectRuns: 0
     }
   },
+  practiceProgress: {
+    questions: {}
+  },
   daily: {
     lastCompletedDate: null,
     streakDay: 1
@@ -68,6 +71,12 @@ const DEFAULT_STATE = {
     musicEnabled: true
   }
 };
+
+function createDefaultStateSnapshot() {
+  const state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  state.achievements.progress.languagesPlayed = new Set();
+  return state;
+}
 
 class StateManager {
   constructor() {
@@ -106,6 +115,27 @@ class StateManager {
           customization: { ...DEFAULT_STATE.customization, ...parsed.customization },
           settings: { ...DEFAULT_STATE.settings, ...parsed.settings }
         };
+        const savedPractice = parsed.practiceProgress && typeof parsed.practiceProgress === 'object'
+          ? parsed.practiceProgress : {};
+        const savedPracticeQuestions = savedPractice.questions && typeof savedPractice.questions === 'object'
+          ? savedPractice.questions : {};
+        merged.practiceProgress = { questions: {} };
+        Object.keys(savedPracticeQuestions).forEach(questionId => {
+          const progress = savedPracticeQuestions[questionId];
+          if (!progress || typeof progress !== 'object' || Array.isArray(progress)) return;
+          const attempts = Number.isSafeInteger(progress.attempts) && progress.attempts >= 0
+            ? progress.attempts : 0;
+          merged.practiceProgress.questions[questionId] = {
+            attempts,
+            correctAttempts: Math.min(
+              attempts,
+              Number.isSafeInteger(progress.correctAttempts) && progress.correctAttempts >= 0
+                ? progress.correctAttempts : 0
+            ),
+            lastCorrect: typeof progress.lastCorrect === 'boolean' ? progress.lastCorrect : null,
+            lastAnsweredAt: typeof progress.lastAnsweredAt === 'string' ? progress.lastAnsweredAt : null
+          };
+        });
         // Rebuild Set for languages played
         if (parsed.achievements && parsed.achievements.progress) {
           merged.achievements = {
@@ -122,7 +152,7 @@ class StateManager {
     } catch (e) {
       console.warn('Could not read saved game state. Initializing default state.', e);
     }
-    return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    return createDefaultStateSnapshot();
   }
 
   // Save to LocalStorage
@@ -140,8 +170,10 @@ class StateManager {
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
       this.emit('state:saved', this.data);
+      return true;
     } catch (e) {
       console.error('Error saving state to localStorage', e);
+      return false;
     }
   }
 
@@ -159,6 +191,68 @@ class StateManager {
     if (level >= 8)  return 'DEBUGGER';
     if (level >= 4)  return 'CODER';
     return 'BEGINNER';
+  }
+
+  getPlayerProfileStats() {
+    const player = this.data.player;
+    const languagesPlayedValue = this.data.achievements.progress.languagesPlayed;
+    const languagesPlayed = languagesPlayedValue instanceof Set
+      ? languagesPlayedValue
+      : new Set(Array.isArray(languagesPlayedValue) ? languagesPlayedValue : []);
+    const knownLanguagesPlayed = Object.keys(this.data.worlds)
+      .filter(language => languagesPlayed.has(language)).length;
+    const xpForNextLevel = this.getXpForLevel(player.level);
+
+    return {
+      level: player.level,
+      xp: player.xp,
+      xpForNextLevel,
+      xpProgressPercent: xpForNextLevel > 0
+        ? Math.min(100, Math.round((player.xp / xpForNextLevel) * 100))
+        : 0,
+      coins: player.coins,
+      completedLevels: player.levelsCompleted,
+      totalScore: player.totalScore,
+      stars: player.stars,
+      languagesPlayed: knownLanguagesPlayed,
+      achievementsUnlocked: new Set(this.data.achievements.unlocked || []).size
+    };
+  }
+
+  setPlayerName(value) {
+    if (typeof value !== 'string') return { success: false, reason: 'invalid-name' };
+    const username = value.trim();
+    if (!username || Array.from(username).length > 24 || /[\u0000-\u001f\u007f]/.test(username)) {
+      return { success: false, reason: 'invalid-name' };
+    }
+
+    const previousUsername = this.data.player.username;
+    this.data.player.username = username;
+    if (!this.save()) {
+      this.data.player.username = previousUsername;
+      return { success: false, reason: 'save-failed' };
+    }
+    this.emit('profile:updated', { username, avatar: this.data.player.avatar });
+    return { success: true, username };
+  }
+
+  setPlayerAvatar(value) {
+    const unlockedAvatars = this.data.customization.unlockedAvatars;
+    if (typeof value !== 'string' || !Array.isArray(unlockedAvatars) || !unlockedAvatars.includes(value)) {
+      return { success: false, reason: 'avatar-not-unlocked' };
+    }
+
+    const previousAvatar = this.data.player.avatar;
+    const previousActiveAvatar = this.data.customization.activeAvatar;
+    this.data.player.avatar = value;
+    this.data.customization.activeAvatar = value;
+    if (!this.save()) {
+      this.data.player.avatar = previousAvatar;
+      this.data.customization.activeAvatar = previousActiveAvatar;
+      return { success: false, reason: 'save-failed' };
+    }
+    this.emit('profile:updated', { username: this.data.player.username, avatar: value });
+    return { success: true, avatar: value };
   }
 
   addXp(amount) {
@@ -223,6 +317,35 @@ class StateManager {
     this.emit('level:completed', { worldId, levelId, starsEarned, score });
   }
 
+  recordPracticeAnswer(questionId, isCorrect) {
+    if (typeof questionId !== 'string' || !questionId || typeof isCorrect !== 'boolean') {
+      return { success: false, reason: 'invalid-answer' };
+    }
+
+    const previousProgress = this.data.practiceProgress;
+    const questions = { ...previousProgress.questions };
+    const previousQuestion = questions[questionId] || {
+      attempts: 0,
+      correctAttempts: 0,
+      lastCorrect: null,
+      lastAnsweredAt: null
+    };
+    const progress = {
+      attempts: previousQuestion.attempts + 1,
+      correctAttempts: previousQuestion.correctAttempts + (isCorrect ? 1 : 0),
+      lastCorrect: isCorrect,
+      lastAnsweredAt: new Date().toISOString()
+    };
+    questions[questionId] = progress;
+    this.data.practiceProgress = { questions };
+    if (!this.save()) {
+      this.data.practiceProgress = previousProgress;
+      return { success: false, reason: 'save-failed' };
+    }
+    this.emit('practice:answered', { questionId, isCorrect, progress });
+    return { success: true, progress };
+  }
+
   // Daily Streak Verification
   checkDailyStreak() {
     const today = new Date().toISOString().split('T')[0];
@@ -268,7 +391,7 @@ class StateManager {
   // Reset progress (for testing or user settings)
   resetAllProgress() {
     localStorage.removeItem(STORAGE_KEY);
-    this.data = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    this.data = createDefaultStateSnapshot();
     this.save();
     window.location.reload();
   }

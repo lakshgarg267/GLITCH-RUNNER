@@ -14,6 +14,7 @@ class AppController {
     const activeTheme = window.GameState.data.customization.activeTheme || 'cyber-hacker';
     document.documentElement.setAttribute('data-theme', activeTheme);
 
+    if (!window.CodingArena) window.CodingArena = new CodingArena();
     this.bindDOMEvents();
     this.updateAllHUD();
     this.renderWorldsGrid();
@@ -25,6 +26,13 @@ class AppController {
 
   // View Router (home, worlds, world-map, arena)
   showView(viewId) {
+    const previousView = this.currentView;
+    if (previousView === 'battle-zone' && viewId !== 'battle-zone' && window.BattleZone) {
+      window.BattleZone.onViewHidden();
+    }
+    if (previousView === 'arena' && viewId !== 'arena' && window.BattleZone?.worldEntry) {
+      window.BattleZone.onViewHidden();
+    }
     this.currentView = viewId;
     document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
 
@@ -45,6 +53,19 @@ class AppController {
     }
     if (viewId === 'learning') {
       this.renderLearningDashboard();
+    }
+    if (viewId === 'practice' && window.Practice) {
+      window.Practice.openLanding();
+    }
+    if (viewId === 'coding-arena' && window.CodingArena) {
+      window.CodingArena.renderDashboard();
+      window.CodingArena.renderQuestionList();
+    }
+    if (viewId === 'battle-zone' && window.BattleZone) {
+      window.BattleZone.onViewActivated();
+    }
+    if (viewId === 'arena' && window.BattleZone?.worldEntry) {
+      window.BattleZone.onViewActivated();
     }
   }
 
@@ -110,12 +131,13 @@ class AppController {
         const completedLevelsCount = Object.keys(state.completedLevels || {}).length;
         const totalWorldLevels = 51;
         const progressPct = Math.min(100, Math.round((completedLevelsCount / totalWorldLevels) * 100));
+        const locked = w.tier === 'premium' || !state.unlocked;
 
         return `
-          <div class="world-card ${!state.unlocked ? 'locked' : ''}" data-world-id="${w.id}">
+          <div class="world-card ${locked ? 'locked' : ''}" data-world-id="${w.id}">
             <div class="world-card-top">
               <div class="world-icon-wrapper">${w.icon}</div>
-              <span class="world-badge-tier ${w.tier}">${w.tier.toUpperCase()} ${!state.unlocked ? '🔒' : ''}</span>
+              <span class="world-badge-tier ${w.tier}">${w.tier.toUpperCase()} ${locked ? '🔒' : ''}</span>
             </div>
             <div class="world-name">${w.name}</div>
             <div class="world-desc">${w.description}</div>
@@ -142,18 +164,46 @@ class AppController {
     });
   }
 
-  // Render Player Profile Modal
-  openProfileModal() {
+  renderProfile() {
     const p = window.GameState.data.player;
-    document.getElementById('profile-avatar-display').textContent = p.avatar;
-    document.getElementById('profile-username-input').value = p.username;
-    document.getElementById('profile-rank-title').textContent = p.rank;
-    document.getElementById('profile-level-badge').textContent = `LEVEL ${p.level}`;
-    document.getElementById('profile-coins-val').textContent = p.coins;
-    document.getElementById('profile-stars-val').textContent = p.stars;
-    document.getElementById('profile-score-val').textContent = p.totalScore.toLocaleString();
-    document.getElementById('profile-levels-val').textContent = p.levelsCompleted;
-    document.getElementById('profile-streak-val').textContent = `${p.currentStreak} Days`;
+    const stats = window.GameState.getPlayerProfileStats();
+    const avatar = document.getElementById('profile-avatar-display');
+    const nameInput = document.getElementById('profile-username-input');
+    const avatarSelect = document.getElementById('profile-avatar-select');
+    if (avatar) avatar.textContent = p.avatar || '⚡';
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = p.username;
+
+    if (avatarSelect && document.activeElement !== avatarSelect) {
+      const catalog = window.STORE_CATALOG?.avatars || [];
+      const unlocked = window.GameState.data.customization.unlockedAvatars || [];
+      const available = catalog.filter(item => unlocked.includes(item.id));
+      if (!available.some(item => item.id === p.avatar)) {
+        available.unshift({ id: p.avatar, name: 'Current avatar', icon: p.avatar, unavailable: true });
+      }
+      avatarSelect.innerHTML = available.map(item =>
+        `<option value="${this.escapeHtml(item.id)}"${item.id === p.avatar ? ' selected' : ''}${item.unavailable ? ' disabled' : ''}>${this.escapeHtml(item.icon)} ${this.escapeHtml(item.name)}</option>`
+      ).join('');
+    }
+
+    const values = {
+      'profile-level-badge': `LEVEL ${stats.level}`,
+      'profile-rank-title': p.rank,
+      'profile-xp-value': `${stats.xp.toLocaleString()} / ${stats.xpForNextLevel.toLocaleString()} XP`,
+      'profile-coins-val': stats.coins.toLocaleString(),
+      'profile-stars-val': stats.stars.toLocaleString(),
+      'profile-score-val': stats.totalScore.toLocaleString(),
+      'profile-levels-val': stats.completedLevels.toLocaleString(),
+      'profile-streak-val': `${p.currentStreak} ${p.currentStreak === 1 ? 'Day' : 'Days'}`,
+      'profile-languages-played': stats.languagesPlayed.toLocaleString(),
+      'profile-achievements-count': stats.achievementsUnlocked.toLocaleString(),
+      'profile-coding-solved': String(new Set(window.CodingArena?.progress?.solved || []).size)
+    };
+    Object.keys(values).forEach(id => {
+      const element = document.getElementById(id);
+      if (element) element.textContent = values[id];
+    });
+    const xpFill = document.getElementById('profile-xp-fill');
+    if (xpFill) xpFill.style.width = `${stats.xpProgressPercent}%`;
 
     // Language Progress Breakdown
     const listContainer = document.getElementById('profile-languages-list');
@@ -167,8 +217,8 @@ class AppController {
         return `
           <div class="profile-lang-item">
             <div class="profile-lang-header">
-              <span>${w.icon} ${w.name}</span>
-              <span>Level ${completedCount}/${total} &bull; ⭐ ${state.starsEarned || 0}</span>
+              <span>${this.escapeHtml(w.icon)} ${this.escapeHtml(w.name)}</span>
+              <span>${state.unlocked ? 'UNLOCKED' : 'LOCKED'} · ${completedCount}/${total} levels · ⭐ ${state.starsEarned || 0}</span>
             </div>
             <div class="world-progress-bar" style="margin-bottom: 0;">
               <div class="world-progress-fill" style="width: ${pct}%;"></div>
@@ -177,9 +227,30 @@ class AppController {
         `;
       }).join('');
     }
+  }
 
+  // Open the existing player profile modal.
+  openProfileModal() {
+    this.renderProfile();
     const modal = document.getElementById('modal-profile');
     if (modal) modal.classList.add('active');
+  }
+
+  showProfileFeedback(message, success) {
+    const feedback = document.getElementById('profile-feedback');
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.className = `profile-feedback ${success ? 'success' : 'error'}`;
+    if (success && window.VisualFx) window.VisualFx.toast(message, '👤', 'success');
+  }
+
+  escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   // Open Settings Modal
@@ -247,6 +318,11 @@ class AppController {
     document.getElementById('btn-hud-profile')?.addEventListener('click', () => {
       this.openProfileModal();
       if (window.Sound) window.Sound.playClick();
+    });
+    window.GameState.on('profile:updated', () => {
+      this.updateAllHUD();
+      const modal = document.getElementById('modal-profile');
+      if (modal?.classList.contains('active')) this.renderProfile();
     });
 
     document.getElementById('btn-hud-settings')?.addEventListener('click', () => {
@@ -336,15 +412,27 @@ class AppController {
       c.addEventListener('click', (e) => e.stopPropagation());
     });
 
-    // Profile Username save
+    // Profile identity controls
     document.getElementById('btn-save-username')?.addEventListener('click', () => {
-      const newName = document.getElementById('profile-username-input').value.trim();
-      if (newName) {
-        window.GameState.data.player.username = newName;
-        window.GameState.save();
-        this.updateAllHUD();
-        if (window.VisualFx) window.VisualFx.toast('Hunter Call-Sign updated!', '⚡', 'success');
-      }
+      const input = document.getElementById('profile-username-input');
+      const result = window.GameState.setPlayerName(input.value);
+      this.showProfileFeedback(
+        result.success ? 'Display name saved.' :
+          (result.reason === 'invalid-name' ? 'Enter a name of 1–24 characters.' : 'Could not save your display name.'),
+        result.success
+      );
+    });
+    document.getElementById('profile-username-input')?.addEventListener('keydown', event => {
+      if (event.key === 'Enter') document.getElementById('btn-save-username').click();
+    });
+    document.getElementById('btn-save-avatar')?.addEventListener('click', () => {
+      const avatar = document.getElementById('profile-avatar-select').value;
+      const result = window.GameState.setPlayerAvatar(avatar);
+      this.showProfileFeedback(
+        result.success ? 'Avatar saved.' :
+          (result.reason === 'avatar-not-unlocked' ? 'Select an avatar already in your collection.' : 'Could not save your avatar.'),
+        result.success
+      );
     });
 
     // Store Tab Category Switchers

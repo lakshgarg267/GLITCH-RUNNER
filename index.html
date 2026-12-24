@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="css/animations.css">
   <link rel="stylesheet" href="css/dsa_visualizer.css">
   <link rel="stylesheet" href="css/learning.css">
+  <link rel="stylesheet" href="css/codingArena.css">
+  <link rel="stylesheet" href="css/battleZone.css">
 </head>
 <body>
 
@@ -87,7 +89,13 @@
         <span>🌍</span> <span>WORLDS</span>
       </button>
       <button class="nav-tab" data-view="learning">
-        <span>🧠</span> <span>LEARNING</span>
+        <span>🧠</span> <span>DSA LEARNING</span>
+      </button>
+      <button class="nav-tab" data-view="practice">
+        <span>📚</span> <span>PRACTICE</span>
+      </button>
+      <button class="nav-tab" data-view="coding-arena">
+        <span>⌘</span> <span>CODING ARENA</span>
       </button>
       <button class="nav-tab" onclick="window.App.openProfileModal()">
         <span>👤</span> <span>PROFILE</span>
@@ -269,6 +277,333 @@
         </section>
       </section>
 
+      <section id="view-practice" class="view-section">
+        <div id="practice-landing" class="practice-landing">
+          <div class="practice-landing-heading">
+            <p class="learning-eyebrow">PRACTICE PROTOCOL</p>
+            <h1>Choose a Practice Type</h1>
+            <p>Review the preserved curriculum questions or solve original coding challenges in the Coding Arena.</p>
+          </div>
+          <div class="practice-mode-grid">
+            <button type="button" class="practice-mode-card" id="practice-open-mcq">
+              <span class="practice-mode-icon" aria-hidden="true">📚</span>
+              <strong>MCQ Practice</strong>
+              <p>Browse curriculum questions, boss phases, topics, and difficulty levels.</p>
+              <small id="practice-mcq-count">Loading preserved question screens…</small>
+            </button>
+            <button type="button" class="practice-mode-card" id="practice-open-coding">
+              <span class="practice-mode-icon" aria-hidden="true">⌨️</span>
+              <strong>Coding Arena</strong>
+              <p>Open the original coding challenge library, editor, and progress dashboard.</p>
+              <small>Separate from campaign progress</small>
+            </button>
+          </div>
+        </div>
+
+        <section id="practice-mcq-view" class="practice-subview dsa-hidden">
+          <button type="button" class="btn-cyber-secondary practice-back" id="practice-back-modes">← PRACTICE HOME</button>
+          <div class="practice-heading">
+            <div>
+              <p class="learning-eyebrow">PRESERVED LEGACY QUESTION BANK</p>
+              <h1>MCQ Practice</h1>
+              <p>Practice attempts are saved separately and do not change campaign progress or rewards.</p>
+            </div>
+            <div class="practice-bank-count" id="practice-bank-count" aria-live="polite">Loading question bank…</div>
+          </div>
+          <div class="practice-filters">
+            <label>Language
+              <select id="practice-language" aria-label="Practice language"></select>
+            </label>
+            <label>Topic / area
+              <select id="practice-topic" aria-label="Practice topic"></select>
+            </label>
+            <label>Question type
+              <select id="practice-category" aria-label="Practice question type">
+                <option value="all">All question types</option>
+              </select>
+            </label>
+            <label>Difficulty
+              <select id="practice-difficulty" aria-label="Practice difficulty">
+                <option value="all">All difficulties</option>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+                <option value="expert">Expert / boss phases</option>
+              </select>
+            </label>
+            <label>Practice mode
+              <select id="practice-mode" aria-label="Practice mode">
+                <option value="all">All questions</option>
+                <option value="unanswered">Unanswered</option>
+                <option value="incorrect">Retry incorrect</option>
+                <option value="revision">Revision</option>
+              </select>
+            </label>
+            <button type="button" class="btn-cyber-primary" id="practice-random">RANDOM QUESTION</button>
+          </div>
+          <p class="practice-visible-count" id="practice-visible-count" aria-live="polite"></p>
+          <div class="practice-layout">
+            <section class="practice-question-browser" aria-label="Question list">
+              <div id="practice-question-list" class="practice-question-list"></div>
+              <button type="button" class="btn-cyber-secondary" id="practice-load-more" hidden>LOAD MORE QUESTIONS</button>
+            </section>
+            <section id="practice-current-question" class="practice-current-question" aria-live="polite">
+              <p class="practice-empty">Select a question or start random practice.</p>
+            </section>
+          </div>
+        </section>
+      </section>
+
+      <section id="view-coding-arena" class="view-section">
+        <header class="coding-hero">
+          <div class="coding-hero-copy">
+            <p class="coding-eyebrow">GLITCH RUNNER / PRACTICE PROTOCOL</p>
+            <h1>CODING <span>ARENA</span></h1>
+            <p>Original, focused challenges. Pick a language, explore the library, and keep your progress.</p>
+          </div>
+          <div class="coding-companion" id="coding-companion">
+            <div class="companion-orb" aria-hidden="true">
+              <svg viewBox="0 0 100 100" role="img" aria-label="Small friendly coding robot">
+                <path class="companion-antenna" d="M50 18V8m-4 0h8" />
+                <rect class="companion-head" x="20" y="20" width="60" height="54" rx="18" />
+                <path class="companion-ear" d="M20 42h-7v14h7m60-14h7v14h-7" />
+                <circle class="companion-eye" cx="39" cy="45" r="4" />
+                <circle class="companion-eye" cx="61" cy="45" r="4" />
+                <path class="companion-mouth" d="M40 59q10 8 20 0" />
+                <path class="companion-body" d="M35 75v10m30-10v10M42 79h16" />
+                <circle class="companion-core" cx="50" cy="83" r="3" />
+              </svg>
+            </div>
+            <div class="companion-copy">
+              <strong>BYTE</strong>
+              <span id="companion-message" aria-live="polite">Ready to code?</span>
+            </div>
+            <button type="button" id="companion-dismiss" aria-label="Minimize coding companion" title="Minimize companion">−</button>
+          </div>
+        </header>
+
+        <div class="coding-stat-grid" aria-label="Coding practice statistics">
+          <article class="coding-stat-card"><span>PROBLEMS SOLVED</span><strong id="coding-stat-solved">0</strong></article>
+          <article class="coding-stat-card"><span>ATTEMPTS</span><strong id="coding-stat-attempts">0</strong></article>
+          <article class="coding-stat-card"><span>ACCURACY</span><strong id="coding-stat-accuracy">—</strong></article>
+          <article class="coding-stat-card"><span>CURRENT STREAK</span><strong id="coding-stat-streak">0 days</strong></article>
+        </div>
+
+        <section class="coding-progress-grid" aria-label="Practice progress">
+          <article class="coding-panel">
+            <div class="coding-panel-heading"><h2>Language progress</h2><span>COMPLETED</span></div>
+            <div id="coding-language-progress" class="coding-progress-list"></div>
+          </article>
+          <article class="coding-panel">
+            <div class="coding-panel-heading"><h2>Difficulty progress</h2><span>SOLVED</span></div>
+            <div id="coding-difficulty-progress" class="coding-progress-list"></div>
+          </article>
+          <article class="coding-panel coding-recent-panel">
+            <div class="coding-panel-heading"><h2>Continue practice</h2><span>RECENT</span></div>
+            <div id="coding-recent-list" class="coding-recent-list"></div>
+          </article>
+        </section>
+
+        <section class="coding-panel coding-browser">
+          <div class="coding-panel-heading coding-browser-heading">
+            <div><p class="coding-eyebrow">CHALLENGE LIBRARY</p><h2>Choose your next problem</h2></div>
+            <span id="coding-library-count" aria-live="polite"></span>
+          </div>
+          <div id="coding-language-list" class="coding-language-list" aria-label="Choose a language"></div>
+          <div id="coding-upgrade-panel" class="coding-upgrade-panel" role="dialog" aria-labelledby="coding-upgrade-title" aria-live="polite" hidden>
+            <div class="upgrade-lock" aria-hidden="true">🔒</div>
+            <div><p class="coding-eyebrow">PREMIUM LANGUAGE</p><h3 id="coding-upgrade-title">Unlock more ways to code</h3>
+              <p id="coding-upgrade-copy">Premium challenge content is not available in this build. Account-based entitlement and checkout are not connected.</p>
+            </div>
+            <button type="button" class="coding-button coding-button-secondary" id="coding-upgrade-close">Back to free languages</button>
+          </div>
+          <div id="coding-browser-content">
+            <div class="coding-filter-row">
+              <label class="coding-search">Search title or ID
+                <input type="search" id="coding-search" placeholder="Try “window” or js-two-sum" autocomplete="off">
+              </label>
+              <label>Difficulty
+                <select id="coding-difficulty-filter"><option value="">All difficulties</option></select>
+              </label>
+              <label>Topic
+                <select id="coding-topic-filter"><option value="">All topics</option></select>
+              </label>
+              <label>Status
+                <select id="coding-status-filter">
+                  <option value="all">All problems</option><option value="unsolved">Unsolved</option><option value="solved">Solved</option>
+                </select>
+              </label>
+            </div>
+            <div id="coding-question-list" class="coding-question-list" aria-live="polite"></div>
+            <div class="coding-pagination">
+              <span id="coding-page-status"></span>
+              <div><button type="button" id="coding-page-prev" class="coding-button coding-button-secondary">Previous</button>
+                <button type="button" id="coding-page-next" class="coding-button coding-button-secondary">Next</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="coding-workspace" class="coding-workspace" hidden>
+          <div class="coding-workspace-toolbar">
+            <button type="button" id="coding-back-to-list" class="coding-button coding-button-secondary">← Problem list</button>
+            <span id="coding-workspace-language"></span>
+          </div>
+          <div class="coding-workspace-grid">
+            <article class="coding-panel coding-problem-pane">
+              <div class="coding-problem-meta"><span id="coding-problem-id"></span><span id="coding-problem-difficulty"></span></div>
+              <h2 id="coding-problem-title"></h2>
+              <div id="coding-problem-statement" class="coding-problem-statement"></div>
+              <section><h3>Input format</h3><p id="coding-problem-input"></p></section>
+              <section><h3>Output format</h3><p id="coding-problem-output"></p></section>
+              <section><h3>Constraints</h3><ul id="coding-problem-constraints"></ul></section>
+              <section><h3>Examples</h3><div id="coding-problem-examples"></div></section>
+              <section><h3>Approach</h3><p id="coding-problem-explanation"></p></section>
+              <p id="coding-problem-attribution" class="coding-attribution"></p>
+            </article>
+            <article class="coding-panel coding-editor-pane">
+              <div class="coding-editor-heading"><span>EDITOR / <b id="coding-editor-language"></b></span><button type="button" id="coding-editor-fullscreen" class="coding-button coding-button-quiet">Fullscreen</button></div>
+              <textarea id="coding-editor" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Code editor"></textarea>
+              <div class="coding-actions">
+                <button type="button" id="coding-run" class="coding-button coding-button-primary">▶ Run tests</button>
+                <button type="button" id="coding-submit" class="coding-button coding-button-secondary">✓ Submit</button>
+                <button type="button" id="coding-preview-html" class="coding-button coding-button-secondary" hidden>Preview HTML</button>
+              </div>
+              <div id="coding-html-preview-wrap" class="coding-html-preview-wrap" hidden>
+                <h3>Isolated preview</h3>
+                <iframe id="coding-html-preview" title="HTML challenge preview" sandbox></iframe>
+              </div>
+              <div id="coding-test-results" class="coding-test-results" aria-live="polite"><p>Select Run to check your solution.</p></div>
+            </article>
+          </div>
+        </section>
+      </section>
+
+      <section id="view-battle-zone" class="view-section battle-zone-section">
+        <div id="battle-lobby" class="battle-lobby">
+          <div class="battle-lobby-copy">
+            <p class="battle-eyebrow">GLITCH RUNNER / LIVE COMBAT SIMULATION</p>
+            <h1>BATTLE <span>ZONE</span></h1>
+            <p id="battle-world-description">Choose a programming world, then deploy into a solo combat simulation. Clear the rival bots, survive the closing zone, and solve code-logic terminals for tactical shields.</p>
+            <div class="battle-lobby-controls">
+              <label>Deployment world
+                <select id="battle-world-select"></select>
+              </label>
+              <label>Mission
+                <select id="battle-level-select"></select>
+              </label>
+              <label>Mode
+                <select id="battle-mode-select">
+                  <option value="solo">Solo drop / AI opponents</option>
+                  <option value="training">Training range</option>
+                </select>
+              </label>
+            </div>
+            <div class="battle-lobby-actions">
+              <button type="button" id="battle-start" class="battle-button battle-button-primary">DEPLOY</button>
+              <button type="button" id="battle-back" class="battle-button battle-button-secondary">BACK TO WORLD MAP</button>
+            </div>
+            <p id="battle-error" class="battle-challenge-feedback error" role="alert" hidden></p>
+          </div>
+          <aside class="battle-briefing">
+            <span class="battle-briefing-icon" aria-hidden="true">⬡</span>
+            <p class="battle-eyebrow">MISSION INTEL</p>
+            <h2 id="battle-mission-title">Solo Drop</h2>
+            <ul>
+              <li>WASD to move · Mouse to turn · Right mouse to aim</li>
+              <li>Left click to fire · R to reload · C to crouch</li>
+              <li>E to loot or access a code terminal</li>
+              <li>Shift to sprint · Space to jump · 1–5 to switch weapons</li>
+              <li>Touch: drag to aim, use the on-screen controls</li>
+              <li>Stay inside the shrinking safe zone</li>
+            </ul>
+            <p class="battle-honesty-note">Local single-player simulation. Online matchmaking is not connected.</p>
+            <p id="battle-career-stats" class="battle-career-stats" aria-live="polite"></p>
+            <ol id="battle-match-history" class="battle-match-history" aria-label="Recent local matches"></ol>
+          </aside>
+        </div>
+
+        <div id="battle-game" class="battle-game" hidden>
+          <header class="battle-hud">
+            <div class="battle-hud-group">
+              <span id="battle-world-badge" class="battle-hud-badge">WORLD</span>
+              <span id="battle-mode-badge" class="battle-hud-badge">SOLO</span>
+              <span class="battle-hud-stat">ALIVE <strong id="battle-alive">1</strong></span>
+              <span class="battle-hud-stat">ELIMS <strong id="battle-kills">0</strong></span>
+            </div>
+            <div class="battle-hud-group">
+              <span id="battle-zone-status" class="battle-zone-status">ZONE STABLE</span>
+              <span class="battle-hud-stat">TIME <strong id="battle-time">00:00</strong></span>
+              <button type="button" id="battle-pause" class="battle-icon-button" aria-label="Pause match">Ⅱ</button>
+              <button type="button" id="battle-exit" class="battle-icon-button" aria-label="Exit match">✕</button>
+            </div>
+          </header>
+          <div id="battle-viewport" class="battle-viewport">
+            <canvas id="battle-canvas" aria-label="Three-dimensional Battle Zone"></canvas>
+            <canvas id="battle-minimap" class="battle-minimap" width="180" height="180" aria-label="Battle minimap"></canvas>
+            <div class="battle-crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="battle-interaction-prompt" id="battle-interaction-prompt" hidden></div>
+            <div class="battle-objectives">
+              <div class="battle-objective-title">DROP OBJECTIVES</div>
+              <div id="battle-objective-progress">Eliminate rival bots and survive.</div>
+              <div class="battle-health-label">VITALS <strong id="battle-health-value">100</strong></div>
+              <div class="battle-meter"><span id="battle-health-fill"></span></div>
+              <div class="battle-health-label">SHIELD <strong id="battle-shield-value">0</strong></div>
+              <div class="battle-meter battle-meter-shield"><span id="battle-shield-fill"></span></div>
+              <div class="battle-weapon-row"><span id="battle-weapon-name">PULSE CARBINE</span><strong id="battle-ammo">30 / 120</strong></div>
+            </div>
+            <div id="battle-mobile-controls" class="battle-mobile-controls" aria-label="Touch controls">
+              <div class="battle-dpad">
+                <button type="button" data-move="w" aria-label="Move forward">▲</button>
+                <div><button type="button" data-move="a" aria-label="Move left">◀</button><button type="button" data-move="s" aria-label="Move backward">▼</button><button type="button" data-move="d" aria-label="Move right">▶</button></div>
+              </div>
+              <div class="battle-touch-actions">
+                <button type="button" data-action="interact">USE</button>
+                <button type="button" data-action="jump">JUMP</button>
+                <button type="button" data-action="shoot">FIRE</button>
+                <button type="button" data-action="reload">RELOAD</button>
+                <button type="button" data-action="weapon">WEAPON</button>
+              </div>
+            </div>
+            <div id="battle-overlay" class="battle-overlay">
+              <div class="battle-overlay-card">
+                <p class="battle-eyebrow" id="battle-overlay-eyebrow">SIMULATION PAUSED</p>
+                <h2 id="battle-overlay-title">Match paused</h2>
+                <p id="battle-overlay-copy">Resume when you are ready.</p>
+                <div class="battle-overlay-actions">
+                  <button type="button" id="battle-resume" class="battle-button battle-button-primary">RESUME</button>
+                  <button type="button" id="battle-restart" class="battle-button battle-button-secondary">REDEPLOY</button>
+                  <button type="button" id="battle-return" class="battle-button battle-button-secondary">EXIT TO WORLDS</button>
+                </div>
+              </div>
+            </div>
+            <div id="battle-challenge" class="battle-challenge" hidden>
+              <div class="battle-challenge-card">
+                <button type="button" id="battle-challenge-close" class="battle-icon-button" aria-label="Close terminal">✕</button>
+                <p class="battle-eyebrow">FIELD TERMINAL / CODE LOGIC</p>
+                <h2 id="battle-challenge-title">Challenge terminal</h2>
+                <div id="battle-challenge-code" class="battle-challenge-code" hidden></div>
+                <p id="battle-challenge-prompt"></p>
+                <p id="battle-mission-provider-note" class="battle-coding-provider" hidden></p>
+                <section id="battle-coding-problem" class="battle-coding-problem" hidden>
+                  <p id="battle-coding-statement"></p>
+                  <div id="battle-coding-examples" class="battle-coding-examples"></div>
+                  <textarea id="battle-coding-editor" class="battle-coding-editor" aria-label="Mission code editor" spellcheck="false"></textarea>
+                  <div class="battle-coding-actions">
+                    <button type="button" id="battle-coding-run" class="battle-button battle-button-secondary">RUN TESTS</button>
+                    <button type="button" id="battle-coding-submit" class="battle-button battle-button-primary">SUBMIT MISSION</button>
+                    <button type="button" id="battle-coding-reset" class="battle-button battle-button-secondary">RESET CODE</button>
+                  </div>
+                  <p id="battle-coding-provider" class="battle-coding-provider" hidden></p>
+                  <div id="battle-coding-results" class="battle-coding-results" aria-live="polite">Run the public checks when ready.</div>
+                </section>
+                <div id="battle-challenge-options" class="battle-challenge-options"></div>
+                <p id="battle-challenge-feedback" class="battle-challenge-feedback" aria-live="polite"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- VIEW 3: LANGUAGE WORLD LEVEL MAP (7 SECTORS / 51 LEVELS) -->
       <section id="view-world-map" class="view-section">
         <div class="world-map-header">
@@ -290,6 +625,7 @@
             <div class="hud-chip">
               <span>⚡ Completion:</span> <span id="map-progress-percent" style="color: var(--accent-primary);">0/51 (0%)</span>
             </div>
+            <button type="button" class="btn-cyber-primary" id="btn-map-deploy">⬡ DEPLOY TO BATTLE ZONE</button>
           </div>
         </div>
 
@@ -313,6 +649,7 @@
 
       <!-- VIEW 4: MISSION GAMEPLAY ARENA (ACTION GAME STAGE) -->
       <section id="view-arena" class="view-section">
+        <div id="world-game-mount" class="world-game-mount" aria-label="World mission gameplay"></div>
 
         <!-- Mission Objective & Lore Bar -->
         <div class="mission-objective-bar">
@@ -532,21 +869,36 @@
           <button class="btn-close-modal">&times;</button>
         </div>
 
-        <div style="display: flex; gap: 1.5rem; align-items: center; margin-bottom: 1.5rem;">
-          <div style="width: 72px; height: 72px; border-radius: 50%; background: var(--bg-tertiary); border: 2px solid var(--accent-primary); display: grid; place-items: center; font-size: 2.5rem;" id="profile-avatar-display">
-            ⚡
-          </div>
-          <div style="flex: 1;">
-            <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <input type="text" id="profile-username-input" value="CodeHunter" style="background: var(--bg-tertiary); border: 1px solid var(--border-color); color: #fff; padding: 0.4rem 0.75rem; border-radius: var(--radius-sm); font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; width: 180px;">
-              <button class="filter-btn" id="btn-save-username">SAVE</button>
+        <section class="profile-identity" aria-labelledby="profile-identity-title">
+          <div class="profile-avatar-frame" id="profile-avatar-display" aria-hidden="true">⚡</div>
+          <div class="profile-identity-content">
+            <h2 class="profile-section-title" id="profile-identity-title">PLAYER IDENTITY</h2>
+            <div class="profile-customization">
+              <label class="profile-name-control" for="profile-username-input">
+                <span>Display name</span>
+                <input type="text" id="profile-username-input" maxlength="24" autocomplete="nickname">
+              </label>
+              <button type="button" class="btn-cyber-secondary" id="btn-save-username">SAVE NAME</button>
+              <label class="profile-avatar-control" for="profile-avatar-select">
+                <span>Avatar</span>
+                <select id="profile-avatar-select"></select>
+              </label>
+              <button type="button" class="btn-cyber-secondary" id="btn-save-avatar">SAVE AVATAR</button>
             </div>
-            <div style="display: flex; gap: 0.75rem; margin-top: 0.4rem; align-items: center;">
+            <p class="profile-feedback" id="profile-feedback" role="status" aria-live="polite"></p>
+            <div class="profile-rank-row">
               <span class="level-badge" id="profile-level-badge">LEVEL 1</span>
-              <span style="color: var(--accent-secondary); font-family: var(--font-display); font-weight: 800;" id="profile-rank-title">BEGINNER</span>
+              <span class="profile-rank-title" id="profile-rank-title">BEGINNER</span>
+            </div>
+            <div class="profile-xp">
+              <div class="profile-xp-label">
+                <span>XP TO NEXT LEVEL</span>
+                <strong id="profile-xp-value">0 / 100 XP</strong>
+              </div>
+              <div class="world-progress-bar"><div class="world-progress-fill" id="profile-xp-fill"></div></div>
             </div>
           </div>
-        </div>
+        </section>
 
         <div class="stats-summary-row" style="margin-bottom: 1.5rem;">
           <div class="stat-box">
@@ -564,6 +916,22 @@
           <div class="stat-box">
             <div class="stat-box-val" id="profile-streak-val">1 Day</div>
             <div class="stat-box-label">Streak 🔥</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-val" id="profile-levels-val">0</div>
+            <div class="stat-box-label">Levels Cleared</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-val" id="profile-languages-played">0</div>
+            <div class="stat-box-label">Languages Played</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-val" id="profile-achievements-count">0</div>
+            <div class="stat-box-label">Achievements</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-val" id="profile-coding-solved">0</div>
+            <div class="stat-box-label">Coding Problems Solved</div>
           </div>
         </div>
 
@@ -720,6 +1088,10 @@
   <script src="js/state.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/visualFx.js"></script>
+  <script src="js/runtime/jsSandbox.js"></script>
+  <script src="js/editor/testRunner.js"></script>
+  <script src="js/codingQuestions.js"></script>
+  <script src="js/codingArena.js"></script>
   
   <!-- 10 Language Curriculums -->
   <script src="js/curriculum/javascript.js"></script>
@@ -734,8 +1106,11 @@
   <script src="js/curriculum/swift.js"></script>
 
   <script src="js/levels.js"></script>
+  <script src="js/lib/three.min.js"></script>
+  <script src="js/battleZone.js"></script>
   <script src="js/gameEngine.js"></script>
   <script src="js/worldMap.js"></script>
+  <script src="js/learning/practiceManager.js"></script>
   <script src="js/store.js"></script>
   <script src="js/achievements.js"></script>
   <script src="js/daily.js"></script>
