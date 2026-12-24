@@ -28,8 +28,10 @@
     this.initialize();
     const landing = document.getElementById('practice-landing');
     const mcqView = document.getElementById('practice-mcq-view');
+    const codingView = document.getElementById('practice-coding-view');
     if (landing) landing.classList.remove('dsa-hidden');
     if (mcqView) mcqView.classList.add('dsa-hidden');
+    if (codingView) codingView.classList.add('dsa-hidden');
     const count = document.getElementById('practice-mcq-count');
     if (count) count.textContent = `${this.questions.length} preserved question screens`;
     this.bindLandingEvents();
@@ -45,8 +47,11 @@
     });
     document.getElementById('practice-back-modes')?.addEventListener('click', () => this.openLanding());
     document.getElementById('practice-open-coding')?.addEventListener('click', () => {
-      window.App?.showView('coding-arena');
+      document.getElementById('practice-landing')?.classList.add('dsa-hidden');
+      document.getElementById('practice-coding-view')?.classList.remove('dsa-hidden');
+      window.CodingPractice?.open();
     });
+    document.getElementById('coding-back-modes')?.addEventListener('click', () => this.openLanding());
   }
 
   open() {

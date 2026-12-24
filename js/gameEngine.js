@@ -866,9 +866,14 @@ class GameEngine {
   promptBuyPowerup(itemKey, name, cost) {
     if (window.GameState.data.player.coins >= cost) {
       if (confirm(`You have 0 ${name}. Buy one right now for ${cost} 🪙?`)) {
-        window.GameState.spendCoins(cost);
         window.GameState.data.inventory[itemKey]++;
-        window.GameState.save();
+        if (!window.GameState.spendCoins(cost)) {
+          window.GameState.data.inventory[itemKey]--;
+          if (window.VisualFx) {
+            window.VisualFx.toast('Purchase could not be saved. No coins were charged.', '⚠️', 'danger');
+          }
+          return;
+        }
         this.updatePowerupButtons();
         if (window.VisualFx) window.VisualFx.toast(`Acquired ${name}!`, '🛒', 'success');
       }
@@ -893,9 +898,13 @@ class GameEngine {
     const coinsEarned = Math.round(((this.currentLevel.coinReward || 30) + (stars === 3 ? 25 : 0)) * this.maxCombo);
 
     // Save level completion in GameState
-    window.GameState.recordLevelCompletion(this.currentLevel.worldId, this.currentLevel.id, stars, totalScore);
-    window.GameState.addXp(xpEarned);
-    window.GameState.addCoins(coinsEarned);
+    const completion = window.GameState.recordLevelCompletion(
+      this.currentLevel.worldId,
+      this.currentLevel.id,
+      stars,
+      totalScore
+    );
+    const rewards = window.GameState.awardFirstCompletionRewards(completion, xpEarned, coinsEarned);
 
     if (this.currentLevel.mode === 'glitch') window.GameState.data.achievements.progress.bugsFixed++;
     if (this.currentLevel.mode === 'runner') window.GameState.data.achievements.progress.timedCompleted++;
@@ -907,8 +916,9 @@ class GameEngine {
     }
     if (stars === 3) window.GameState.data.achievements.progress.perfectRuns++;
     window.GameState.save();
+    if (window.Achievements) window.Achievements.checkAll();
 
-    this.showResultOverlay(stars, xpEarned, coinsEarned, duration, totalScore);
+    this.showResultOverlay(stars, rewards.xp, rewards.coins, duration, totalScore);
   }
 
   showResultOverlay(stars, xp, coins, duration, score) {
@@ -950,7 +960,12 @@ class GameEngine {
 
   reviveWithCoins() {
     if (window.GameState.data.player.coins >= 50) {
-      window.GameState.spendCoins(50);
+      if (!window.GameState.spendCoins(50)) {
+        if (window.VisualFx) {
+          window.VisualFx.toast('Revive could not be saved. No coins were charged.', '⚠️', 'danger');
+        }
+        return;
+      }
       this.lives = 3;
       this.updateLivesDisplay();
       this.updateStageHealthMeters();

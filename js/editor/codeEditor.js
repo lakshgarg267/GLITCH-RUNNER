@@ -1,12 +1,11 @@
 /**
- * GLITCH RUNNER - CYBERNETIC CODE EDITOR & MOBILE TOOLBAR
+ * GLITCH RUNNER - CYBERNETIC CODE EDITOR
  * High-performance, lightweight, self-contained in-browser code editor.
  * Features:
  * - Line numbers gutter with synchronized scrolling
  * - Syntax highlighting (keywords, strings, numbers, comments, functions)
  * - Auto-indent on Enter, auto-closing bracket matching
  * - Tab key indentation (2 spaces)
- * - Mobile symbol toolbar: ( ) { } [ ] = + - * / < > ! ; : " ' _ , .
  * - Real-time error markers and diagnostic line highlighting
  * - Zero external dependencies, 100% offline, mobile & desktop optimized
  */
@@ -27,8 +26,6 @@ class CyberCodeEditor {
     this.pre = null;
     this.codeElement = null;
     this.gutter = null;
-    this.symbolToolbar = null;
-
     if (this.container) {
       this.mount(this.container);
     }
@@ -43,11 +40,6 @@ class CyberCodeEditor {
     this.wrapper.className = 'cyber-editor-wrapper';
     this.wrapper.style.minHeight = this.minHeight;
     this.wrapper.style.maxHeight = this.maxHeight;
-
-    // Mobile Symbol Toolbar (inserted above or below editor)
-    this.symbolToolbar = document.createElement('div');
-    this.symbolToolbar.className = 'cyber-editor-toolbar';
-    this.buildSymbolToolbar();
 
     // Editor Area (Gutter + Code Surface)
     const editorArea = document.createElement('div');
@@ -94,63 +86,12 @@ class CyberCodeEditor {
       <button type="button" class="cyber-sym-btn" data-find-close="1">Close</button>
     `;
 
-    this.wrapper.appendChild(this.symbolToolbar);
     this.wrapper.appendChild(this.findBar);
     this.wrapper.appendChild(editorArea);
     this.container.appendChild(this.wrapper);
 
     this.bindEvents();
     this.update();
-  }
-
-  buildSymbolToolbar() {
-    const symbols = [
-      '(', ')', '{', '}', '[', ']', '=', '+', '-', '*', '/', 
-      '<', '>', '!', ';', ':', '"', "'", '`', '_', ',', '.'
-    ];
-
-    const label = document.createElement('span');
-    label.className = 'editor-toolbar-label';
-    label.textContent = 'SYMBOLS:';
-    this.symbolToolbar.appendChild(label);
-
-    const btnRow = document.createElement('div');
-    btnRow.className = 'editor-toolbar-buttons';
-
-    symbols.forEach(sym => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'cyber-sym-btn';
-      btn.textContent = sym;
-      btn.title = `Insert ${sym}`;
-      btn.addEventListener('mousedown', (e) => {
-        e.preventDefault(); // Don't steal focus from textarea
-        this.insertText(sym);
-      });
-      btn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        this.insertText(sym);
-      });
-      btnRow.appendChild(btn);
-    });
-
-    // Quick indentation button (Tab)
-    const tabBtn = document.createElement('button');
-    tabBtn.type = 'button';
-    tabBtn.className = 'cyber-sym-btn sym-tab';
-    tabBtn.textContent = '⇥ Tab';
-    tabBtn.title = 'Insert 2 Spaces';
-    tabBtn.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      this.insertText('  ');
-    });
-    tabBtn.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      this.insertText('  ');
-    });
-    btnRow.appendChild(tabBtn);
-
-    this.symbolToolbar.appendChild(btnRow);
   }
 
   insertText(text) {
@@ -163,6 +104,8 @@ class CyberCodeEditor {
     this.textarea.selectionStart = this.textarea.selectionEnd = start + text.length;
     this.textarea.focus();
     this.update();
+    this.value = this.textarea.value;
+    if (this.onChange) this.onChange(this.value);
   }
 
   bindEvents() {
@@ -192,6 +135,12 @@ class CyberCodeEditor {
       const end = this.textarea.selectionEnd;
       const val = this.textarea.value;
 
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        if (this.onSubmit) this.onSubmit(this.value);
+        return;
+      }
+
       // 1. Tab key (Insert 2 spaces)
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -215,27 +164,42 @@ class CyberCodeEditor {
 
       // 3. Auto-close brackets and quotes
       const pairs = { '(': ')', '{': '}', '[': ']', '"': '"', "'": "'", '`': '`' };
+      if ([')', '}', ']', '"', "'", '`'].includes(e.key) && val[start] === e.key) {
+        e.preventDefault();
+        this.textarea.selectionStart = this.textarea.selectionEnd = start + 1;
+        return;
+      }
       if (pairs[e.key] && !this.readOnly) {
-        // If text is selected, wrap it
+        e.preventDefault();
         if (start !== end) {
-          e.preventDefault();
           const selected = val.substring(start, end);
           this.textarea.value = val.substring(0, start) + e.key + selected + pairs[e.key] + val.substring(end);
           this.textarea.selectionStart = start + 1;
           this.textarea.selectionEnd = end + 1;
+        } else {
+          this.textarea.value = val.substring(0, start) + e.key + pairs[e.key] + val.substring(end);
+          this.textarea.selectionStart = this.textarea.selectionEnd = start + 1;
+        }
+        this.value = this.textarea.value;
+        this.update();
+        if (this.onChange) this.onChange(this.value);
+        return;
+      }
+
+      if (e.key === 'Backspace' && !this.readOnly && start === end && start > 0) {
+        const opening = val[start - 1];
+        if (pairs[opening] === val[start]) {
+          e.preventDefault();
+          this.textarea.value = val.substring(0, start - 1) + val.substring(start + 1);
+          this.textarea.selectionStart = this.textarea.selectionEnd = start - 1;
+          this.value = this.textarea.value;
           this.update();
+          if (this.onChange) this.onChange(this.value);
           return;
         }
       }
 
-      // 4. Ctrl+Enter or Cmd+Enter to run / submit
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        if (this.onSubmit) this.onSubmit(this.value);
-        return;
-      }
-
-      // 5. Ctrl/Cmd+F find
+      // 4. Ctrl/Cmd+F find
       if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
         e.preventDefault();
         this.toggleFind(true);

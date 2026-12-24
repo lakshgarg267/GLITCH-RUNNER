@@ -7,44 +7,118 @@ class WorldMapEngine {
   constructor() {
     this.currentWorldId = 'javascript';
     this.currentAreaIndex = 0;
+    this.pendingUnlock = null;
+
+    document.getElementById('btn-confirm-language-unlock')?.addEventListener('click', () => {
+      this.confirmLanguageUnlock();
+    });
+    document.getElementById('btn-cancel-language-unlock')?.addEventListener('click', () => {
+      this.closeUnlockDialog();
+    });
+    document.getElementById('btn-close-language-unlock')?.addEventListener('click', () => {
+      this.closeUnlockDialog();
+    });
+    document.getElementById('modal-language-unlock')?.addEventListener('click', event => {
+      if (event.target.id === 'modal-language-unlock') this.closeUnlockDialog();
+    });
   }
 
   openWorld(worldId, targetAreaIdx = 0) {
     const worldConfig = window.WORLDS_CONFIG.find(w => w.id === worldId);
     if (!worldConfig) return;
 
-    if (worldConfig.tier === 'premium' && !window.CodingArena?.isLanguageAccessible(worldId)) {
-      if (window.App) window.App.showView('coding-arena');
-      if (window.CodingArena) window.CodingArena.showUpgrade({ label: worldConfig.name });
-      return;
-    }
-
-    const worldState = window.GameState.data.worlds[worldId];
-    if (!worldState.unlocked) {
+    if (!window.GameState.isLanguageAccessible(worldId)) {
       if (worldConfig.tier === 'premium') {
-        const cost = worldConfig.unlockPrice || 300;
-        if (window.GameState.data.player.coins >= cost) {
-          if (confirm(`Unlock ${worldConfig.name} World for ${cost} Coins?`)) {
-            window.GameState.spendCoins(cost);
-            worldState.unlocked = true;
-            window.GameState.save();
-            if (window.VisualFx) window.VisualFx.toast(`${worldConfig.name} UNLOCKED!`, '🔓', 'success');
-          } else {
-            return;
-          }
-        } else {
-          if (window.VisualFx) {
-            window.VisualFx.toast(`Locked Premium World! Requires ${cost} Coins to unlock.`, '🔒', 'warning');
-          }
-          return;
-        }
+        this.pendingUnlock = { worldId, targetAreaIdx };
+        this.renderUnlockDialog();
+        return;
       }
+      return;
     }
 
     this.currentWorldId = worldId;
     this.currentAreaIndex = targetAreaIdx;
     this.renderMap(worldId);
     if (window.App) window.App.showView('world-map');
+  }
+
+  openUnlockDialog(worldId, targetAreaIdx = 0) {
+    const worldConfig = window.WORLDS_CONFIG.find(world => world.id === worldId);
+    if (!worldConfig || worldConfig.tier !== 'premium') return;
+    if (window.GameState.data.entitlements.permanentLanguageUnlocks[worldId] === true) return;
+    this.pendingUnlock = { worldId, targetAreaIdx };
+    this.renderUnlockDialog();
+  }
+
+  renderUnlockDialog() {
+    if (!this.pendingUnlock) return;
+    const worldConfig = window.WORLDS_CONFIG.find(world => world.id === this.pendingUnlock.worldId);
+    const modal = document.getElementById('modal-language-unlock');
+    if (!worldConfig || !modal) return;
+
+    const price = window.PREMIUM_LANGUAGE_PRICES[worldConfig.id];
+    const balance = window.GameState.data.player.coins;
+    const shortfall = Math.max(0, price - balance);
+    document.getElementById('unlock-language-icon').textContent = worldConfig.icon;
+    document.getElementById('unlock-language-name').textContent = worldConfig.name;
+    const isPermanent = window.GameState.data.entitlements.permanentLanguageUnlocks[worldConfig.id] === true;
+    const hasMembership = window.GameState.isMembershipActive();
+    document.getElementById('unlock-language-status').textContent =
+      isPermanent ? 'PERMANENTLY UNLOCKED' : (hasMembership ? 'MEMBERSHIP ACCESS' : 'LOCKED');
+    document.getElementById('unlock-language-price').textContent = `${price.toLocaleString()} coins`;
+    document.getElementById('unlock-language-balance').textContent = `${balance.toLocaleString()} coins`;
+
+    const shortfallMessage = document.getElementById('unlock-language-shortfall');
+    const confirmButton = document.getElementById('btn-confirm-language-unlock');
+    shortfallMessage.hidden = shortfall === 0;
+    shortfallMessage.textContent = shortfall === 0
+      ? ''
+      : `You need ${shortfall.toLocaleString()} more coins to unlock this language.`;
+    confirmButton.disabled = shortfall > 0;
+    confirmButton.textContent = shortfall > 0
+      ? 'INSUFFICIENT COINS'
+      : `CONFIRM UNLOCK · ${price.toLocaleString()} 🪙`;
+    modal.classList.add('active');
+  }
+
+  confirmLanguageUnlock() {
+    if (!this.pendingUnlock) return;
+    const { worldId, targetAreaIdx } = this.pendingUnlock;
+    const worldConfig = window.WORLDS_CONFIG.find(world => world.id === worldId);
+    if (!worldConfig) {
+      this.closeUnlockDialog();
+      return;
+    }
+
+    if (window.GameState.data.entitlements.permanentLanguageUnlocks[worldId] === true) {
+      this.closeUnlockDialog();
+      this.openWorld(worldId, targetAreaIdx);
+      return;
+    }
+
+    const result = window.GameState.unlockPremiumLanguage(worldId);
+    if (!result.success) {
+      this.renderUnlockDialog();
+      if (result.reason === 'insufficient-coins') {
+        const shortfall = result.shortfall.toLocaleString();
+        if (window.VisualFx) {
+          window.VisualFx.toast(`You need ${shortfall} more coins to unlock ${worldConfig.name}.`, '🪙', 'warning');
+        }
+      } else if (window.VisualFx) {
+        window.VisualFx.toast(`Unable to unlock ${worldConfig.name}. Please try again.`, '⚠️', 'danger');
+      }
+      return;
+    }
+
+    this.closeUnlockDialog();
+    if (window.VisualFx) window.VisualFx.toast(`${worldConfig.name} permanently unlocked!`, '🔓', 'success');
+    this.openWorld(worldId, targetAreaIdx);
+  }
+
+  closeUnlockDialog() {
+    this.pendingUnlock = null;
+    const modal = document.getElementById('modal-language-unlock');
+    if (modal) modal.classList.remove('active');
   }
 
   renderMap(worldId) {

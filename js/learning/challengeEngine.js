@@ -122,7 +122,9 @@ class ChallengeEngine {
 
         <div class="mission-pane mission-pane-tests" data-pane="tests">
           <div class="test-results-deck" id="test-results-deck">
-            <div class="test-standby-message">RUN public tests. Hidden tests run only on SUBMIT and are not shown.</div>
+            <div class="test-standby-message">${(level.hiddenTests || []).length
+              ? 'RUN public tests. Hidden tests run only on SUBMIT and are not shown.'
+              : 'RUN the visible tests, then SUBMIT to verify and complete this mission.'}</div>
           </div>
         </div>
       </div>
@@ -231,7 +233,9 @@ class ChallengeEngine {
     const deck = document.getElementById('test-results-deck');
     if (deck) deck.innerHTML = window.TestCaseRunner.renderResultsHTML(outcome);
 
-    this.playSimulation(level, code, publicCases[0], outcome);
+    if (level.enableLegacyCombat !== false) {
+      this.playSimulation(level, code, publicCases[0], outcome);
+    }
 
     if (runBtn) runBtn.disabled = false;
 
@@ -240,12 +244,14 @@ class ChallengeEngine {
       if (window.Sound) window.Sound.playCoin();
       if (window.VisualFx) {
         window.VisualFx.toast(
-          includeHidden ? 'PUBLIC + HIDDEN TESTS PASSED' : 'PUBLIC TESTS PASSED — SUBMIT to run hidden tests',
+          includeHidden && hidden.length
+            ? 'PUBLIC + HIDDEN TESTS PASSED'
+            : (includeHidden ? 'ALL TESTS PASSED — SUBMIT VERIFIED' : 'VISIBLE TESTS PASSED — SUBMIT TO VERIFY'),
           '✓',
           'success'
         );
       }
-      if (window.Game && outcome.allPassed && publicCases[0]) {
+      if (level.enableLegacyCombat !== false && window.Game && outcome.allPassed && publicCases[0]) {
         window.Game.triggerOperativeAttack();
         window.Game.targetHp = 0;
         window.Game.updateStageHealthMeters();
@@ -254,7 +260,7 @@ class ChallengeEngine {
       if (submitBtn) submitBtn.disabled = true;
       if (window.Sound) window.Sound.playError();
       if (window.VisualFx) window.VisualFx.shake();
-      if (window.Game && includeHidden) window.Game.takeDamage();
+      if (level.enableLegacyCombat !== false && window.Game && includeHidden) window.Game.takeDamage();
     }
 
     return outcome;
@@ -304,11 +310,14 @@ class ChallengeEngine {
     if (window.Sound) window.Sound.playSuccess();
     if (window.VisualFx) window.VisualFx.toast('MISSION VERIFIED', '⚡', 'success');
 
-    if (window.Game) {
+    if (this.onComplete) {
+      this.onComplete(true, {
+        outcome,
+        score: outcome.results.filter(result => result.passed).length * 100
+      });
+    } else if (window.Game) {
       window.Game.combo = Math.max(window.Game.combo, 1.5);
       window.Game.openExplanationDrawer();
-    } else if (this.onComplete) {
-      this.onComplete(true);
     }
   }
 

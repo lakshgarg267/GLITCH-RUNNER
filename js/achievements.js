@@ -89,7 +89,13 @@ class AchievementsEngine {
       if (!unlocked.includes(achieve.id)) {
         if (achieve.check(state)) {
           unlocked.push(achieve.id);
-          window.GameState.addCoins(achieve.rewardCoins);
+          if (!window.GameState.addCoins(achieve.rewardCoins)) {
+            unlocked.splice(unlocked.indexOf(achieve.id), 1);
+            if (window.VisualFx) {
+              window.VisualFx.toast('Achievement reward could not be saved. Please try again.', '⚠️', 'danger');
+            }
+            return;
+          }
           window.GameState.addXp(achieve.rewardXp);
           window.GameState.save();
 
@@ -103,38 +109,70 @@ class AchievementsEngine {
   }
 
   openModal() {
-    this.checkAll();
     this.renderModal();
     const modal = document.getElementById('modal-achievements');
     if (modal) modal.classList.add('active');
   }
 
-  renderModal() {
-    const container = document.getElementById('achievements-grid-list');
+  getProgress(achievement, state) {
+    const progress = state.achievements.progress;
+    switch (achievement.id) {
+      case 'first_glitch':
+        return { current: state.player.levelsCompleted, target: 1, label: 'Levels cleared' };
+      case 'perfect_run':
+        return { current: progress.perfectRuns, target: 1, label: 'Perfect runs' };
+      case 'bug_hunter':
+        return { current: progress.bugsFixed, target: 3, label: 'Glitches neutralized' };
+      case 'speed_demon':
+        return { current: progress.timedCompleted, target: 1, label: 'Timed runs' };
+      case 'boss_slayer':
+        return { current: progress.bossesDefeated, target: 1, label: 'Bosses defeated' };
+      case 'multi_language':
+        return { current: progress.languagesPlayed.size, target: 3, label: 'Languages played' };
+      case 'streak_master':
+        return { current: state.player.currentStreak, target: 3, label: 'Day streak' };
+      case 'code_master':
+        return { current: state.player.levelsCompleted, target: 8, label: 'Levels cleared' };
+      default:
+        return null;
+    }
+  }
+
+  renderCollection(containerId) {
+    const container = document.getElementById(containerId);
     if (!container) return;
 
-    const unlocked = window.GameState.data.achievements.unlocked;
-
-    container.innerHTML = window.ACHIEVEMENTS_LIST.map(ach => {
-      const isCompleted = unlocked.includes(ach.id);
+    const state = window.GameState.data;
+    const unlocked = new Set(state.achievements.unlocked);
+    container.innerHTML = window.ACHIEVEMENTS_LIST.map(achievement => {
+      const isCompleted = unlocked.has(achievement.id);
+      const progress = this.getProgress(achievement, state);
+      const progressText = progress
+        ? `${progress.label}: ${Math.min(progress.current, progress.target)} / ${progress.target}`
+        : '';
       return `
         <div class="achievement-card ${isCompleted ? 'completed' : ''}">
-          <div class="achieve-icon">${ach.icon}</div>
+          <div class="achieve-icon">${achievement.icon}</div>
           <div style="flex: 1;">
-            <div class="achieve-name">${ach.name}</div>
-            <div class="achieve-desc">${ach.desc}</div>
+            <div class="achieve-name">${achievement.name}</div>
+            <div class="achieve-desc">${achievement.desc}</div>
+            ${progressText ? `<div class="profile-achievement-progress">${progressText}</div>` : ''}
             <div style="font-size: 0.75rem; color: var(--accent-warning); margin-top: 0.3rem;">
-              Reward: +${ach.rewardCoins} 🪙 &bull; +${ach.rewardXp} XP
+              Reward: +${achievement.rewardCoins} 🪙 &bull; +${achievement.rewardXp} XP
             </div>
           </div>
           <div>
-            ${isCompleted 
-              ? '<span style="color: var(--accent-primary); font-weight: 900; font-size: 0.85rem;">✓ UNLOCKED</span>' 
+            ${isCompleted
+              ? '<span style="color: var(--accent-primary); font-weight: 900; font-size: 0.85rem;">✓ UNLOCKED</span>'
               : '<span style="color: var(--text-muted); font-size: 0.85rem;">🔒 LOCKED</span>'}
           </div>
         </div>
       `;
     }).join('');
+  }
+
+  renderModal() {
+    this.renderCollection('achievements-grid-list');
   }
 }
 

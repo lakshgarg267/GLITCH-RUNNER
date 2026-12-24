@@ -175,7 +175,11 @@ class JsSandbox {
     const timeout = timeoutMs || 2000;
 
     if (typeof Worker === 'undefined') {
-      return Promise.resolve(this.runTestsSync(code, testCases, entryFunction));
+      return Promise.resolve({
+        allPassed: false,
+        compilationError: 'Web Workers are required for code execution. Code was not executed.',
+        results: []
+      });
     }
 
     return new Promise((resolve) => {
@@ -184,7 +188,11 @@ class JsSandbox {
       try {
         worker = new Worker(this._workerUrl());
       } catch (err) {
-        resolve(this.runTestsSync(code, testCases, entryFunction));
+        resolve({
+          allPassed: false,
+          compilationError: 'Could not start the browser Worker sandbox. Code was not executed.',
+          results: []
+        });
         return;
       }
 
