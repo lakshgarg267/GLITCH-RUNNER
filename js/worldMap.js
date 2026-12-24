@@ -233,7 +233,9 @@ class WorldMapEngine {
         const unlocked = node.getAttribute('data-unlocked') === 'true';
 
         if (unlocked) {
-          window.Game.startLevel(lvlId);
+          const level = allWorldLevels.find(item => item.id === lvlId);
+          if (level && window.BattleZone) window.BattleZone.startWorldLevel(level);
+          else if (level && window.Game) window.Game.startLevel(lvlId);
         } else {
           if (window.VisualFx) {
             window.VisualFx.toast('Complete preceding missions to unlock this terminal!', '🔒', 'warning');

@@ -14,6 +14,7 @@ class AppController {
     const activeTheme = window.GameState.data.customization.activeTheme || 'cyber-hacker';
     document.documentElement.setAttribute('data-theme', activeTheme);
 
+    if (!window.CodingArena) window.CodingArena = new CodingArena();
     this.bindDOMEvents();
     window.GameState.on('coins:updated', () => {
       this.updateAllHUD();
@@ -46,6 +47,13 @@ class AppController {
 
   // View Router (home, worlds, world-map, arena)
   showView(viewId) {
+    const previousView = this.currentView;
+    if (previousView === 'battle-zone' && viewId !== 'battle-zone' && window.BattleZone) {
+      window.BattleZone.onViewHidden();
+    }
+    if (previousView === 'arena' && viewId !== 'arena' && window.BattleZone?.worldEntry) {
+      window.BattleZone.onViewHidden();
+    }
     this.updateAllHUD();
     this.currentView = viewId;
     document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
@@ -71,6 +79,16 @@ class AppController {
     if (viewId === 'practice') {
       if (window.Practice) window.Practice.openLanding();
       else if (window.PracticeLanding) window.PracticeLanding.open();
+    }
+    if (viewId === 'coding-arena' && window.CodingArena) {
+      window.CodingArena.renderDashboard();
+      window.CodingArena.renderQuestionList();
+    }
+    if (viewId === 'battle-zone' && window.BattleZone) {
+      window.BattleZone.onViewActivated();
+    }
+    if (viewId === 'arena' && window.BattleZone?.worldEntry) {
+      window.BattleZone.onViewActivated();
     }
   }
 
@@ -197,9 +215,10 @@ class AppController {
     if (nameInput && document.activeElement !== nameInput) nameInput.value = p.username;
 
     if (avatarSelect && document.activeElement !== avatarSelect) {
-      const catalog = window.STORE_CATALOG.avatars;
+      const catalog = window.STORE_CATALOG?.avatars || [];
+      const unlockedAvatars = window.GameState.data.customization.unlockedAvatars || [];
       const availableAvatars = catalog.filter(item =>
-        window.GameState.data.customization.unlockedAvatars.includes(item.id)
+        unlockedAvatars.includes(item.id)
       );
       if (!availableAvatars.some(item => item.id === p.avatar)) {
         availableAvatars.unshift({ id: p.avatar, name: 'Current avatar', icon: p.avatar, unavailable: true });
@@ -220,7 +239,8 @@ class AppController {
       'profile-languages-played': stats.languagesPlayed.toLocaleString(),
       'profile-permanent-unlocks': stats.permanentLanguagesUnlocked.toLocaleString(),
       'profile-achievements-count': stats.achievementsUnlocked.toLocaleString(),
-      'profile-streak-val': `${p.currentStreak} Days`
+      'profile-streak-val': `${p.currentStreak} ${p.currentStreak === 1 ? 'Day' : 'Days'}`,
+      'profile-coding-solved': String(new Set(window.CodingArena?.progress?.solved || []).size)
     };
     Object.keys(textValues).forEach(id => {
       const element = document.getElementById(id);

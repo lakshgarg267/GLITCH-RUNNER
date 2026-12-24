@@ -32,6 +32,7 @@ class ChallengeEngine {
 
   // Mount challenge into target DOM container
   renderChallenge(container, level, onCompleteCallback) {
+    if (!this.isLevelAccessible(level)) return;
     this.currentLevel = level;
     this.onComplete = onCompleteCallback;
     this.currentHintTier = 0;
@@ -213,6 +214,7 @@ class ChallengeEngine {
   }
 
   async executeTests(level, publicCases, options = {}) {
+    if (!this.isLevelAccessible(level)) return null;
     if (!this.activeEditor || !window.TestCaseRunner) return null;
     const includeHidden = !!options.includeHidden;
     const code = this.activeEditor.getValue();
@@ -264,6 +266,15 @@ class ChallengeEngine {
     return outcome;
   }
 
+  isLevelAccessible(level) {
+    if (!level || !level.worldId) return false;
+    const world = window.WORLDS_CONFIG.find(item => item.id === level.worldId);
+    if (!world || world.tier !== 'premium') return true;
+    if (window.App) window.App.showView('coding-arena');
+    if (window.CodingArena) window.CodingArena.showUpgrade({ label: world.name });
+    return !!window.CodingArena && window.CodingArena.isLanguageAccessible(level.worldId);
+  }
+
   playSimulation(level, code, firstCase, outcome) {
     const mount = document.getElementById('glitch-sim-mount');
     const logPanel = document.getElementById('game-log-panel');
@@ -285,6 +296,7 @@ class ChallengeEngine {
   }
 
   async submitSolution(level, testCases) {
+    if (!this.isLevelAccessible(level)) return;
     const outcome = await this.executeTests(level, testCases, { includeHidden: true });
     if (!outcome || !outcome.allPassed) {
       if (window.VisualFx) {

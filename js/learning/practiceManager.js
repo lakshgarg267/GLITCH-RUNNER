@@ -1,4 +1,4 @@
-class PracticeManager {
+﻿class PracticeManager {
   constructor() {
     this.questions = [];
     this.mappingErrors = [];
@@ -25,6 +25,7 @@ class PracticeManager {
   }
 
   openLanding() {
+    this.initialize();
     const landing = document.getElementById('practice-landing');
     const mcqView = document.getElementById('practice-mcq-view');
     const codingView = document.getElementById('practice-coding-view');
@@ -32,7 +33,7 @@ class PracticeManager {
     if (mcqView) mcqView.classList.add('dsa-hidden');
     if (codingView) codingView.classList.add('dsa-hidden');
     const count = document.getElementById('practice-mcq-count');
-    if (count) count.textContent = `${this.buildQuestionBank().length} preserved question screens`;
+    if (count) count.textContent = `${this.questions.length} preserved question screens`;
     this.bindLandingEvents();
   }
 

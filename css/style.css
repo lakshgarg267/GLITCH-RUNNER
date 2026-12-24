@@ -1908,6 +1908,25 @@ html, body {
   white-space: nowrap;
 }
 
+@media (max-width: 640px) {
+  .profile-identity {
+    flex-direction: column;
+  }
+
+  .profile-customization {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile-customization button {
+    width: 100%;
+  }
+
+  .profile-lang-header {
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+}
+
 .profile-feedback {
   min-height: 1.25rem;
   margin-top: 0.35rem;
